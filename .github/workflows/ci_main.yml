@@ -139,8 +139,11 @@ jobs:
                     - preset: windows-msvc
                       os: windows-latest
                       msvc-setup-needed: true
+                    # Keep Clang-CL with the Visual Studio 2022 headers. The newer runner
+                    # can pair an older compiler with a library that requires Clang 22.
                     - preset: windows-clang-cl
-                      os: windows-latest
+                      os: windows-2022
+                      msvc-setup-needed: true
                     - preset: windows-mingw
                       os: windows-latest
                     - preset: linux-gcc
@@ -209,8 +212,11 @@ jobs:
                       os: windows-latest
                       kit: msvc2022_64
                       msvc-setup-needed: true
+                    # Keep Clang-CL with the Visual Studio 2022 headers. The newer runner
+                    # can pair an older compiler with a library that requires Clang 22.
                     - preset: windows-clang-cl
-                      os: windows-latest
+                      os: windows-2022
+                      msvc-setup-needed: true
                       kit: msvc2022_64
                     - preset: linux-gcc
                       os: ubuntu-latest
