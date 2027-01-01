@@ -256,6 +256,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A missing view goes dark on its own tick.** When fewer eyes or ears came in, the panel
+  went on showing the previous samples or histogram beside a new tick number. It now clears
+  those views and ages any remembered arrival. The seam counts absent arrays and samples
+  with no channels as dropped, so an empty copy cannot pass for a reading.
+
 - **A closed panel stops steering.** Closing the window left its timer running until derez, so
   a worm could keep moving on a word the User could no longer change. The panel now offers a
   brake and stops polling. Changing windows releases the keys and leaves the sliders in charge.

@@ -76,8 +76,12 @@ the panel with it. Not a bug of the panel's, but worth knowing before chasing on
 - **Fixed capacities, counted drops.** The snapshot never allocates. A body richer than
   `SEAM_EYES_MAX` eyes of `SEAM_EYE_SAMPLES_MAX` samples, `SEAM_EARS_MAX` ears of
   `SEAM_EAR_BANDS_MAX` x `SEAM_EAR_BINS_MAX`, or `SEAM_CONTACTS_MAX` contacts is not silently
-  trimmed: every drop is counted in the snapshot and the panel says so in magenta, by name.
-  No information may be lost without a word.
+  trimmed. The seam counts drops from the lists of eyes, ears and contacts, from an eye's
+  samples and from an ear's energy and arrivals. A missing list drops every entry it claims.
+  A sample with no channels drops too. The geometry inside a station must be present at rez
+  as the Program ABI requires. The panel names the losses in magenta. It also counts views
+  missing from the declared set without counting a missing array twice. The absent views
+  go dark on that tick. Remembered arrivals still carry the tick they came in.
 - **The gut is counted, not just copied.** A pump lives one tick - one bite on every ninth tick at
   32 Hz, the world's 3.5 Hz pumping - and latest-wins would let the panel poll straight past most of them. So
   `snapshotSenses` adds each tick's `intake` into `intake_total`, counts `pumps` and keeps

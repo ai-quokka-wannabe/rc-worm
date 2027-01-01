@@ -66,7 +66,8 @@ flowchart LR
     class host,mc,senses far
 ```
 
-The tick never waits for the panel, and the panel never sees more than the senses carry:
+The panel draws the eyes and ears of the same tick. A missing view goes dark, with any
+remembered arrival still marked by its own tick. The tick never waits for the panel.
 [docs/PANEL.md](docs/PANEL.md) has the threads, the seam and the silence rule, and the flagship's
 [docs/TOPOLOGY.md](https://github.com/ai-quokka-wannabe/tron-grid-lite/blob/main/docs/TOPOLOGY.md)
 the tick between the Grid and Master Control.
