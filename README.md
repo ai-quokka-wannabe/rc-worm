@@ -23,8 +23,8 @@ same way on top of it, and letting go relaxes the wave. Drawn by
   `cmake --preset linux-gcc -DRC_WORM_PANEL=ON -DCMAKE_PREFIX_PATH="$HOME/Qt/6.11.2/gcc_64"`
   before that workflow.
 - **Deploy on Windows** beside the Grid: `cmake --install build/windows-msvc --config Release --prefix build/windows-msvc-deploy`,
-  then `python tools/check_deploy.py build/windows-msvc-deploy/programs`, and copy that directory's
-  contents into the Grid's `programs/`. [docs/DEV_ENV_SETUP.md](docs/DEV_ENV_SETUP.md) walks every
+  then `python tools/check_deploy.py build/windows-msvc-deploy/programs`. Create `programs/` beside
+  the Grid if absent and copy the deployment there. [docs/DEV_ENV_SETUP.md](docs/DEV_ENV_SETUP.md) walks every
   step from nothing. The [first life script](docs/FIRST_LIFE.md) needs the Windows panel. After a
   build without Qt, install the matching kit, configure with `cmake --preset windows-msvc -DRC_WORM_PANEL=ON`,
   rebuild with the workflow above and repeat the install, check and copy of the whole deployment.
@@ -137,7 +137,8 @@ deploys beside `rc_worm.dll` with `windeployqt`, judged a closed set by `tools/c
 and the Grid loads it with no Qt on the PATH. [docs/PANEL.md](docs/PANEL.md) carries the
 threads, the seam and the why. [docs/FIRST_LIFE.md](docs/FIRST_LIFE.md) and
 `tools/first_life.ps1` are how a life is lived and recorded: Master Control, the window, the
-host, the panel in your hands, Clu at the end.
+host, the panel in your hands, Clu at the end. The script reports a failed world or replay
+and keeps the recording for diagnosis.
 
 **The body.** One segment of eight: a regular icosahedron a quarter metre in circumradius,
 near-black mirror faces and a green neon tube along every one of its thirty edges, built from the

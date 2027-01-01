@@ -265,6 +265,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A first life ends with Clu's verdict.** The launcher used to announce a normal stop
+  even after Master Control failed, and a failed replay could still look like success.
+  It now checks both exits, skips replay after a failed world and names the directory to keep.
+  When PowerShell captures Clu's diagnostics, the script still checks the exit code and
+  reports a failure to start Clu separately.
+  The first deployment also creates the Grid's `programs/` directory if it is missing.
+
 - **A missing view goes dark on its own tick.** When fewer eyes or ears came in, the panel
   went on showing the previous samples or histogram beside a new tick number. It now clears
   those views and ages any remembered arrival. The seam counts absent arrays and samples

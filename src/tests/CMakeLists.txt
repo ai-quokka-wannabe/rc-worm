@@ -31,6 +31,12 @@ add_executable(vtable_tests vtable_tests.cpp)
 target_link_libraries(vtable_tests PRIVATE rc_worm program_abi testing)
 add_test(NAME vtable_tests COMMAND vtable_tests)
 
+if(WIN32)
+    # Stand-ins for the world and both clients. The replay fixture returns a native exit code.
+    add_test(NAME first_life_tests COMMAND powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned
+        -File "${CMAKE_CURRENT_SOURCE_DIR}/first_life_tests.ps1")
+endif()
+
 # With the panel built, the library needs the Qt runtime of its kit at load - on the PATH for a
 # test (Windows has no rpath), beside the Program for a deployment (the install rules and
 # tools/check_deploy.py). The window test is a Qt Test executable with moc of its own.
