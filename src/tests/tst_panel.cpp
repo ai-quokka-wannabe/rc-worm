@@ -25,9 +25,11 @@
 #include <seam.hpp>
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QEvent>
 #include <QtGui/QImage>
 #include <QtTest/QTest>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QSlider>
 
 #include <algorithm>
 #include <atomic>
@@ -185,6 +187,60 @@ private slots:
         QCOMPARE(quiet->vocalisation, 0.0f);
 
         window.stopPolling();
+    }
+
+    void changing_window_releases_the_keys_and_keeps_the_course()
+    {
+        WormLib::Mailbox mailbox;
+        const WormLib::BodySnapshot body{firstBody()};
+        PanelLib::PanelWindow window{mailbox, body};
+        for (QSlider* const slider : window.findChildren<QSlider*>()) {
+            if (slider->minimum() < 0) {
+                slider->setValue(50);
+            }
+        }
+        QTest::keyPress(&window, Qt::Key_S);
+        QTest::keyPress(&window, Qt::Key_D);
+        QCOMPARE(window.currentIntent().forward_speed, -body.max_forward_speed);
+        QCOMPARE(window.currentIntent().turn_rate, -body.max_turn_rate);
+
+        // The User can release the keys in another window. No key release reaches this one.
+        QEvent away{QEvent::WindowDeactivate};
+        QApplication::sendEvent(&window, &away);
+        QCOMPARE(window.currentIntent().forward_speed, body.max_forward_speed / 2.0f);
+        QCOMPARE(window.currentIntent().turn_rate, body.max_turn_rate / 2.0f);
+    }
+
+    void closing_the_window_brakes_once_then_falls_silent()
+    {
+        WormLib::Mailbox mailbox;
+        PanelLib::PanelWindow window{mailbox, firstBody()};
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QTest::keyPress(&window, Qt::Key_W);
+        QTest::keyPress(&window, Qt::Key_D);
+        const std::uint64_t before{mailbox.intentGeneration()};
+        QTRY_VERIFY_WITH_TIMEOUT(mailbox.intentGeneration() > before, 5000);
+        const std::optional<WormLib::Intent> moving{mailbox.takeIntent()};
+        QVERIFY(moving.has_value());
+        QVERIFY(moving->forward_speed > 0.0f);
+        QVERIFY(moving->turn_rate < 0.0f);
+
+        // Let a poll latch a call. Closing may replace the course, but the call is owed once.
+        QTest::keyPress(&window, Qt::Key_Space);
+        const std::uint64_t before_call{mailbox.intentGeneration()};
+        QTRY_VERIFY_WITH_TIMEOUT(mailbox.intentGeneration() > before_call, 5000);
+        const std::uint64_t before_close{mailbox.intentGeneration()};
+        QVERIFY(window.close());
+        QCOMPARE(mailbox.intentGeneration(), before_close + 1u);
+        const std::optional<WormLib::Intent> stopped{mailbox.takeIntent()};
+        QVERIFY(stopped.has_value());
+        QCOMPARE(stopped->forward_speed, 0.0f);
+        QCOMPARE(stopped->turn_rate, 0.0f);
+        QCOMPARE(stopped->vocalisation, 1.0f);
+        QTest::qWait(100);
+        QCOMPARE(mailbox.intentGeneration(), before_close + 1u);
+        QVERIFY(!mailbox.takeIntent().has_value());
     }
 
     void the_feel_draws_the_declared_chain_before_any_tick()
