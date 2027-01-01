@@ -26,6 +26,7 @@
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QEvent>
+#include <QtGui/QFont>
 #include <QtGui/QImage>
 #include <QtTest/QTest>
 #include <QtWidgets/QApplication>
@@ -241,6 +242,266 @@ private slots:
         QTest::qWait(100);
         QCOMPARE(mailbox.intentGeneration(), before_close + 1u);
         QVERIFY(!mailbox.takeIntent().has_value());
+    }
+
+    void a_missing_view_goes_dark_and_is_counted_once_until_it_returns()
+    {
+        WormLib::Mailbox mailbox;
+        PanelLib::PanelWindow window{mailbox, firstBody()};
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const QList<PanelLib::EyeView*> eyes{window.findChildren<PanelLib::EyeView*>()};
+        const QList<PanelLib::EarView*> ears{window.findChildren<PanelLib::EarView*>()};
+        QCOMPARE(eyes.size(), 2);
+        QCOMPARE(ears.size(), 2);
+        const QImage first_dark{eyes[0]->grab().toImage()};
+        const QImage first_quiet{ears[0]->grab().toImage()};
+        const QImage dark{eyes[1]->grab().toImage()};
+        const QImage quiet{ears[1]->grab().toImage()};
+        const float sample{0.75f};
+        const float energy[4u * 64u]{1.0f};
+        TglEyeView eye_views[2]{};
+        TglEarView ear_views[2]{};
+        for (TglEyeView& eye : eye_views) {
+            eye.samples = &sample;
+            eye.sample_count = 1u;
+            eye.channels = 1u;
+        }
+        for (TglEarView& ear : ear_views) {
+            ear.energy = energy;
+            ear.band_count = 4u;
+            ear.bin_count = 64u;
+        }
+        TglSenses tick{};
+        tick.tick = 40u;
+        tick.eyes = eye_views;
+        tick.ears = ear_views;
+        tick.eye_count = 2u;
+        tick.ear_count = 2u;
+        WormLib::SensesSnapshot senses{};
+        const auto publish = [&] {
+            WormLib::snapshotSenses(tick, senses);
+            mailbox.publishSenses(senses);
+            ++tick.tick;
+        };
+        publish();
+        QTRY_COMPARE_WITH_TIMEOUT(window.sensesSeen(), 1u, 5000);
+        const QImage lit{eyes[0]->grab().toImage()};
+        const QImage heard{ears[0]->grab().toImage()};
+        const QImage second_eye{eyes[1]->grab().toImage()};
+        const QImage second_ear{ears[1]->grab().toImage()};
+        QVERIFY(second_eye != dark);
+        QVERIFY(second_ear != quiet);
+
+        // The views that do arrive must change too. Compare them with the same readings
+        // on a full tick below, so neither a frozen view nor a blank one will pass.
+        constexpr float DIMMER{0.25f};
+        float later[4u * 64u]{};
+        later[12] = 1.0f;
+        eye_views[0].samples = &DIMMER;
+        ear_views[0].energy = later;
+        tick.eye_count = 1u;
+        tick.ear_count = 1u;
+        publish();
+        QTRY_COMPARE_WITH_TIMEOUT(window.sensesSeen(), 2u, 5000);
+        const QImage dimmed{eyes[0]->grab().toImage()};
+        const QImage moved{ears[0]->grab().toImage()};
+        QVERIFY(dimmed != lit);
+        QVERIFY(moved != heard);
+        QCOMPARE(eyes[1]->grab().toImage(), dark);
+        QCOMPARE(ears[1]->grab().toImage(), quiet);
+        QVERIFY(window.statusText().contains(QStringLiteral("1 eye(s) and 1 ear(s) dropped this tick")));
+
+        // A missing array loses both views. The seam already counted them.
+        tick.eyes = nullptr;
+        tick.ears = nullptr;
+        tick.eye_count = 2u;
+        tick.ear_count = 2u;
+        publish();
+        QTRY_COMPARE_WITH_TIMEOUT(window.sensesSeen(), 3u, 5000);
+        QVERIFY(window.statusText().contains(QStringLiteral("2 eye(s) and 2 ear(s) dropped this tick")));
+        QCOMPARE(eyes[0]->grab().toImage(), first_dark);
+        QCOMPARE(ears[0]->grab().toImage(), first_quiet);
+        tick.eyes = eye_views;
+        tick.ears = ear_views;
+        publish();
+        QTRY_COMPARE_WITH_TIMEOUT(window.sensesSeen(), 4u, 5000);
+        QVERIFY(!window.statusText().contains(QStringLiteral("dropped this tick")));
+        QCOMPARE(eyes[0]->grab().toImage(), dimmed);
+        QCOMPARE(ears[0]->grab().toImage(), moved);
+        QCOMPARE(eyes[1]->grab().toImage(), second_eye);
+        QCOMPARE(ears[1]->grab().toImage(), second_ear);
+    }
+
+    void a_short_list_still_counts_the_stations_lost_at_rez()
+    {
+        TglEyeDesc eyes[6]{};
+        TglEarDesc ears[6]{};
+        TglCreatureDesc desc{};
+        desc.eyes = eyes;
+        desc.ears = ears;
+        desc.eye_count = 6u;
+        desc.ear_count = 6u;
+        WormLib::Mailbox mailbox;
+        PanelLib::PanelWindow window{mailbox, WormLib::snapshotBody(desc, 0.03125f)};
+        QVERIFY(window.headerText().contains(QStringLiteral("2 eye(s) and 2 ear(s) dropped at rez")));
+
+        TglEyeView eye_views[6]{};
+        TglEarView ear_views[6]{};
+        TglSenses tick{};
+        tick.eyes = eye_views;
+        tick.ears = ear_views;
+        WormLib::SensesSnapshot senses{};
+        const auto publish = [&](std::uint32_t eye_count, std::uint32_t ear_count) {
+            ++tick.tick;
+            tick.eye_count = eye_count;
+            tick.ear_count = ear_count;
+            WormLib::snapshotSenses(tick, senses);
+            mailbox.publishSenses(senses);
+        };
+        publish(6u, 6u);
+        QTRY_COMPARE_WITH_TIMEOUT(window.sensesSeen(), 1u, 5000);
+        QVERIFY(window.statusText().contains(QStringLiteral("2 eye(s) and 2 ear(s) dropped this tick")));
+        publish(4u, 4u);
+        QTRY_COMPARE_WITH_TIMEOUT(window.sensesSeen(), 2u, 5000);
+        QVERIFY(window.statusText().contains(QStringLiteral("2 eye(s) and 2 ear(s) dropped this tick")));
+        publish(3u, 1u);
+        QTRY_COMPARE_WITH_TIMEOUT(window.sensesSeen(), 3u, 5000);
+        QVERIFY(window.statusText().contains(QStringLiteral("3 eye(s) and 5 ear(s) dropped this tick")));
+
+        // Empty lists and missing arrays lose the same six stations, counted once each.
+        publish(0u, 0u);
+        QTRY_COMPARE_WITH_TIMEOUT(window.sensesSeen(), 4u, 5000);
+        QVERIFY(window.statusText().contains(QStringLiteral("6 eye(s) and 6 ear(s) dropped this tick")));
+        tick.eyes = nullptr;
+        tick.ears = nullptr;
+        publish(6u, 6u);
+        QTRY_COMPARE_WITH_TIMEOUT(window.sensesSeen(), 5u, 5000);
+        QVERIFY(window.statusText().contains(QStringLiteral("6 eye(s) and 6 ear(s) dropped this tick")));
+    }
+
+    void a_missing_ear_still_ages_its_arrival_column_from_tick_zero()
+    {
+        WormLib::Mailbox mailbox;
+        PanelLib::PanelWindow window{mailbox, firstBody()};
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        PanelLib::EarView* const ear{window.findChild<PanelLib::EarView*>()};
+        QVERIFY(ear != nullptr);
+        mailbox.publishSenses(aTick(0u));
+        QTRY_COMPARE_WITH_TIMEOUT(window.sensesSeen(), 1u, 5000);
+        WormLib::SensesSnapshot missing{};
+        missing.tick = 1u;
+        mailbox.publishSenses(missing);
+        QTRY_COMPARE_WITH_TIMEOUT(window.sensesSeen(), 2u, 5000);
+        const QImage remembered{ear->grab().toImage()};
+        missing.tick = 32u;
+        mailbox.publishSenses(missing);
+        QTRY_COMPARE_WITH_TIMEOUT(window.sensesSeen(), 3u, 5000);
+        QVERIFY(ear->grab().toImage() != remembered);
+    }
+
+    void a_hollow_ear_shows_lost_arrivals_as_well_as_missing_bands()
+    {
+        PanelLib::EarView ear{firstBody().ears[0], 0u};
+        const QImage clear{ear.grab().toImage()};
+        TglEarView hollow{};
+        hollow.band_count = 4u;
+        hollow.bin_count = 64u;
+        TglSenses tick{};
+        tick.ears = &hollow;
+        tick.ear_count = 1u;
+        WormLib::SensesSnapshot senses{};
+        WormLib::snapshotSenses(tick, senses);
+        ear.showView(senses.ears[0], 0u);
+        const QImage bands_only{ear.grab().toImage()};
+        QVERIFY(bands_only != clear);
+        hollow.arrival_count = 2u;
+        WormLib::snapshotSenses(tick, senses);
+        ear.showView(senses.ears[0], 1u);
+        QVERIFY(ear.grab().toImage() != bands_only);
+    }
+
+    void an_ear_reports_the_larger_drop_for_each_dimension()
+    {
+        WormLib::EarStation station{firstBody().ears[0]};
+        PanelLib::EarView ear{station, 0u};
+        const QImage clear{ear.grab().toImage()};
+        WormLib::EarSnapshot view{};
+        view.bands_dropped = 12u;
+        view.bins_dropped = 3u;
+        ear.showView(view, 1u);
+        const QImage dropped{ear.grab().toImage()};
+        QVERIFY(dropped != clear);
+
+        // The same warning, this time with one larger count at rez and one on the tick.
+        station.bands_dropped = 12u;
+        station.bins_dropped = 1u;
+        PanelLib::EarView mixed{station, 0u};
+        view.bands_dropped = 1u;
+        mixed.showView(view, 1u);
+        QCOMPARE(mixed.grab().toImage(), dropped);
+
+        ear.showView(WormLib::EarSnapshot{}, 2u);
+        QCOMPARE(ear.grab().toImage(), clear);
+
+        // Check the two axes separately, without a warning from the other axis.
+        station.bins_dropped = 0u;
+        view.bins_dropped = 0u;
+        view.bands_dropped = 12u;
+        ear.showView(view, 1u);
+        const QImage bands_only{ear.grab().toImage()};
+        QVERIFY(bands_only != clear);
+        view.bands_dropped = 0u;
+        PanelLib::EarView bands_at_rez{station, 0u};
+        bands_at_rez.showView(view, 1u);
+        QCOMPARE(bands_at_rez.grab().toImage(), bands_only);
+
+        station.bins_dropped = 1u;
+        view.bins_dropped = 3u;
+        station.bands_dropped = 0u;
+        PanelLib::EarView more_now{station, 0u};
+        more_now.showView(view, 1u);
+        const QImage bins_only{more_now.grab().toImage()};
+        QVERIFY(bins_only != clear);
+        station.bins_dropped = 3u;
+        view.bins_dropped = 1u;
+        PanelLib::EarView more_at_rez{station, 0u};
+        more_at_rez.showView(view, 1u);
+        QCOMPARE(more_at_rez.grab().toImage(), bins_only);
+    }
+
+    void an_arrival_on_tick_zero_keeps_its_label()
+    {
+        PanelLib::EarView ear{firstBody().ears[0], 0u};
+        const WormLib::EarSnapshot quiet{};
+        ear.showView(quiet, 0u);
+        const QImage never{ear.grab().toImage()};
+        ear.showView(aTick(0u).ears[0], 0u);
+        QVERIFY(ear.grab().toImage() != never);
+        // The column has faded. The last arrival's label alone distinguishes the two pictures.
+        ear.showView(quiet, 32u);
+        QVERIFY(ear.grab().toImage() != never);
+    }
+
+    void a_lost_contact_warning_stays_clear_of_the_plan()
+    {
+        PanelLib::FeelView feel{firstBody()};
+        feel.resize(feel.minimumSize());
+        QFont font{feel.font()};
+        font.setPixelSize(14);
+        feel.setFont(font);
+        WormLib::SensesSnapshot senses{};
+        feel.showSenses(senses);
+        const QImage clear{feel.grab().toImage()};
+        senses.contacts_dropped = 2u;
+        feel.showSenses(senses);
+        const QImage warned{feel.grab().toImage()};
+        QVERIFY(warned != clear);
+        // Keep the plan and the last four pixels of its gutter unchanged at any scale.
+        const int edge{qRound((feel.width() - 132) * clear.devicePixelRatio())};
+        const QRect right{edge, 0, clear.width() - edge, clear.height()};
+        QCOMPARE(warned.copy(right), clear.copy(right));
     }
 
     void the_feel_draws_the_declared_chain_before_any_tick()

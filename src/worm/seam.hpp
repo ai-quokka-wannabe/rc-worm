@@ -123,6 +123,7 @@ namespace WormLib
         std::uint32_t band_count;
         std::uint32_t bin_count;
         std::uint32_t arrival_count;
+        std::uint32_t arrivals_dropped;
         std::uint32_t bands_dropped;
         std::uint32_t bins_dropped;
     };

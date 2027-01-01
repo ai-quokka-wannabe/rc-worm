@@ -235,8 +235,62 @@ TEST_CASE(a_view_with_no_array_behind_its_count_is_counted_as_dropped_never_left
     TEST_CHECK_EQUAL(snapshot.ears[1].band_count, 0u);
     TEST_CHECK_EQUAL(snapshot.ears[1].bands_dropped, 4u);
     TEST_CHECK_EQUAL(snapshot.ears[1].arrival_count, 0u);
+    TEST_CHECK_EQUAL(snapshot.ears[1].arrivals_dropped, 2u);
     TEST_CHECK_EQUAL(snapshot.ears[0].band_count, 4u);
     TEST_CHECK_EQUAL(snapshot.ears[0].arrival_count, 1u);
+}
+
+TEST_CASE(an_ear_counts_arrivals_beyond_its_capacity_and_clears_the_loss_on_recovery)
+{
+    FirstSenses tick{1u};
+    WormLib::SensesSnapshot snapshot{};
+    std::array<TglArrival, TGL_EAR_ARRIVALS_MAX + 1u> arrivals{};
+    tick.ears[1].arrivals = arrivals.data();
+    tick.ears[1].arrival_count = TGL_EAR_ARRIVALS_MAX + 1u;
+    WormLib::snapshotSenses(tick.senses, snapshot);
+    TEST_CHECK_EQUAL(snapshot.ears[1].arrival_count, TGL_EAR_ARRIVALS_MAX);
+    TEST_CHECK_EQUAL(snapshot.ears[1].arrivals_dropped, 1u);
+    tick.ears[1].arrival_count = 1u;
+    WormLib::snapshotSenses(tick.senses, snapshot);
+    TEST_CHECK_EQUAL(snapshot.ears[1].arrivals_dropped, 0u);
+}
+
+TEST_CASE(missing_stations_are_counted_as_dropped_at_rez)
+{
+    FirstBody first;
+    first.desc.eyes = nullptr;
+    first.desc.ears = nullptr;
+    const WormLib::BodySnapshot body{WormLib::snapshotBody(first.desc, 0.03125f)};
+    TEST_CHECK_EQUAL(body.eye_count, 0u);
+    TEST_CHECK_EQUAL(body.eyes_dropped, 2u);
+    TEST_CHECK_EQUAL(body.ear_count, 0u);
+    TEST_CHECK_EQUAL(body.ears_dropped, 2u);
+}
+
+TEST_CASE(a_sample_with_no_channels_cannot_show_last_ticks_value)
+{
+    FirstSenses tick{1u};
+    WormLib::SensesSnapshot snapshot{};
+    WormLib::snapshotSenses(tick.senses, snapshot);
+    TEST_CHECK_EQUAL(snapshot.eyes[0].sample_count, 1u);
+    tick.eyes[0].channels = 0u;
+    WormLib::snapshotSenses(tick.senses, snapshot);
+    TEST_CHECK_EQUAL(snapshot.eyes[0].sample_count, 0u);
+    TEST_CHECK_EQUAL(snapshot.eyes[0].samples_dropped, 1u);
+}
+
+TEST_CASE(missing_eyes_and_ears_are_counted_as_dropped_on_the_tick)
+{
+    FirstSenses tick{1u};
+    WormLib::SensesSnapshot snapshot{};
+    WormLib::snapshotSenses(tick.senses, snapshot);
+    tick.senses.eyes = nullptr;
+    tick.senses.ears = nullptr;
+    WormLib::snapshotSenses(tick.senses, snapshot);
+    TEST_CHECK_EQUAL(snapshot.eye_count, 0u);
+    TEST_CHECK_EQUAL(snapshot.eyes_dropped, 2u);
+    TEST_CHECK_EQUAL(snapshot.ear_count, 0u);
+    TEST_CHECK_EQUAL(snapshot.ears_dropped, 2u);
 }
 
 TEST_CASE(every_pump_is_counted_even_when_the_panel_sees_only_the_newest_tick)

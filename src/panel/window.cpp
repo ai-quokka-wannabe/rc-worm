@@ -161,7 +161,7 @@ namespace PanelLib
         if ((m_station.samples_dropped > 0u) || (m_view.samples_dropped > 0u)) {
             painter.setPen(MAGENTA);
             painter.drawText(QPointF{map.left() + 4.0, map.bottom() - 4.0},
-                QStringLiteral("%1 sample(s) beyond the seam's capacity, not shown").arg(std::max(m_station.samples_dropped, m_view.samples_dropped)));
+                QStringLiteral("%1 sample(s) dropped").arg(std::max(m_station.samples_dropped, m_view.samples_dropped)));
         }
     }
 
@@ -247,7 +247,7 @@ namespace PanelLib
             painter.setPen(QPen{tint, 2.0});
             painter.drawLine(QPointF{x, grid.top() - 4.0}, QPointF{x, grid.bottom() + 4.0});
         }
-        if (m_last_arrival_tick > 0u) {
+        if (m_last_arrival_count > 0u) {
             painter.setPen(DIM);
             const TglArrival& a{m_last_arrivals[0]};
             painter.drawText(QPointF{grid.left() + 4.0, grid.bottom() - 4.0},
@@ -267,12 +267,17 @@ namespace PanelLib
                 .arg(m_station.bin_count)
                 .arg(m_station.bin_seconds * 1000.0f, 0, 'f', 1)
                 .arg(m_view.arrival_count));
-        if ((m_station.bands_dropped > 0u) || (m_station.bins_dropped > 0u)) {
+        const std::uint32_t bands_dropped{std::max(m_station.bands_dropped, m_view.bands_dropped)};
+        const std::uint32_t bins_dropped{std::max(m_station.bins_dropped, m_view.bins_dropped)};
+        if ((bands_dropped > 0u) || (bins_dropped > 0u) || (m_view.arrivals_dropped > 0u)) {
             // At the top of the grid: the bottom line is the last arrivals', and the two must
             // never be drawn over each other.
             painter.setPen(MAGENTA);
-            painter.drawText(QPointF{grid.left() + 4.0, grid.top() + 12.0},
-                QStringLiteral("%1 band(s), %2 bin(s) beyond the seam's capacity, not shown").arg(m_station.bands_dropped).arg(m_station.bins_dropped));
+            painter.drawText(QPointF{grid.left() + 4.0, grid.top() + 12.0}, QStringLiteral("%1 band(s), %2 bin(s) dropped").arg(bands_dropped).arg(bins_dropped));
+            if (m_view.arrivals_dropped > 0u) {
+                painter.drawText(QPointF{grid.left() + 4.0, grid.top() + 12.0 + painter.fontMetrics().height()},
+                    QStringLiteral("%1 arrival(s) dropped").arg(m_view.arrivals_dropped));
+            }
         }
     }
 
@@ -442,10 +447,17 @@ namespace PanelLib
         write(y, QStringLiteral("irradiance %1").arg(s.irradiance, 0, 'f', 3));
         y += line;
         painter.setPen(INK);
-        write(y, QStringLiteral("%1 contact(s)").arg(s.contact_count));
+        const QString contacts{QStringLiteral("%1 contact(s)").arg(s.contact_count)};
+        write(y, contacts);
         if (s.contacts_dropped > 0u) {
+            const int left{16 + painter.fontMetrics().horizontalAdvance(contacts)};
+            const int room{static_cast<int>(plan.left()) - left - 8};
+            QString warning{QStringLiteral("%1 contact(s) dropped").arg(s.contacts_dropped)};
+            if (painter.fontMetrics().horizontalAdvance(warning) > room) {
+                warning = QStringLiteral("%1 dropped").arg(s.contacts_dropped);
+            }
             painter.setPen(MAGENTA);
-            painter.drawText(QPointF{110.0, y}, QStringLiteral("+ %1 beyond the seam's capacity").arg(s.contacts_dropped));
+            painter.drawText(QPointF{static_cast<double>(left), y}, painter.fontMetrics().elidedText(warning, Qt::ElideRight, room));
         }
         y += line;
         painter.setPen(QPen{DIM, 1.0});
@@ -724,9 +736,7 @@ namespace PanelLib
                     .arg(m_body.max_contact_count)
                     .arg(m_body.nominal_dt_seconds * 1000.0f, 0, 'f', 2);
         if ((m_body.eyes_dropped > 0u) || (m_body.ears_dropped > 0u)) {
-            text += QStringLiteral("   <span style=\"color:#e879f9\">%1 eye(s) and %2 ear(s) beyond the seam's capacity are not shown</span>")
-                        .arg(m_body.eyes_dropped)
-                        .arg(m_body.ears_dropped);
+            text += QStringLiteral("   <span style=\"color:#e879f9\">%1 eye(s) and %2 ear(s) dropped at rez</span>").arg(m_body.eyes_dropped).arg(m_body.ears_dropped);
         }
         m_header->setText(text);
     }
@@ -735,14 +745,25 @@ namespace PanelLib
     {
         if (m_mailbox.takeSenses(m_senses, m_seen)) {
             m_silent_polls = 0u;
+            // A short list omits declared views. If the array was absent the seam has already
+            // counted its entries, so take the larger loss rather than counting them twice.
+            const auto drops = [](std::uint32_t declared, std::uint32_t copied, std::uint32_t lost) {
+                return std::max(lost, declared - std::min(declared, copied));
+            };
+            m_senses.eyes_dropped = drops(m_body.eye_count + m_body.eyes_dropped, m_senses.eye_count, m_senses.eyes_dropped);
+            m_senses.ears_dropped = drops(m_body.ear_count + m_body.ears_dropped, m_senses.ear_count, m_senses.ears_dropped);
             for (qsizetype index{0}; index < m_eyes.size(); ++index) {
                 if (static_cast<std::uint32_t>(index) < m_senses.eye_count) {
                     m_eyes[index]->showView(m_senses.eyes[index]);
+                } else {
+                    m_eyes[index]->showView(WormLib::EyeSnapshot{});
                 }
             }
             for (qsizetype index{0}; index < m_ears.size(); ++index) {
                 if (static_cast<std::uint32_t>(index) < m_senses.ear_count) {
                     m_ears[index]->showView(m_senses.ears[index], m_senses.tick);
+                } else {
+                    m_ears[index]->showView(WormLib::EarSnapshot{}, m_senses.tick);
                 }
             }
             m_feel->showSenses(m_senses);
@@ -761,6 +782,11 @@ namespace PanelLib
                 .arg(intent.turn_rate, 0, 'f', 2)
                 .arg(intent.vocalisation, 0, 'f', 2));
         QString status{QStringLiteral("senses: tick %1, generation %2   intents offered: %3").arg(m_senses.tick).arg(m_seen).arg(m_offered)};
+        if ((m_senses.eyes_dropped > 0u) || (m_senses.ears_dropped > 0u)) {
+            status += QStringLiteral("   <span style=\"color:#e879f9\">%1 eye(s) and %2 ear(s) dropped this tick</span>")
+                          .arg(m_senses.eyes_dropped)
+                          .arg(m_senses.ears_dropped);
+        }
         if (m_seen == 0u) {
             status += QStringLiteral("   waiting for the first tick");
         } else if (m_silent_polls > 40u) {
