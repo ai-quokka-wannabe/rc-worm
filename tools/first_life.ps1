@@ -50,6 +50,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+function Stop-GridClient {
+    param($Client, [switch] $Wait)
+
+    if ($Wait) { $Client.WaitForExit(15000) | Out-Null }
+    if ($Client.HasExited) { return }
+    try {
+        Stop-Process -InputObject $Client -Force
+    } catch {
+        # A client can leave between the check and the stop. Any other failure matters.
+        if (-not $Client.HasExited) { throw }
+    }
+}
+
 $Grid = (Resolve-Path $Grid).Path
 $MasterControl = (Resolve-Path $MasterControl).Path
 if ($Out -eq "") { $Out = Join-Path (Get-Location) ("life-" + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
@@ -82,13 +95,45 @@ Write-Host "Ctrl+C in Master Control's window (or close it) ends the life proper
 Write-Host ""
 
 $mc.WaitForExit()
-Write-Host "Master Control stopped on request; the host leaves on its own."
-$host1.WaitForExit(15000) | Out-Null
-if (-not $host1.HasExited) { Stop-Process -Id $host1.Id -Force }
-if (-not $window.HasExited) { Stop-Process -Id $window.Id -Force }
-
+$worldExit = $mc.ExitCode
+$failures = @()
+if ($worldExit -ne 0) {
+    $failures += "Master Control failed (exit $worldExit). The recording may be incomplete."
+}
+try {
+    Stop-GridClient -Client $host1 -Wait
+} catch {
+    $failures += "Could not close the host. $($_.Exception.Message)"
+}
+try {
+    Stop-GridClient -Client $window
+} catch {
+    $failures += "Could not close the window. $($_.Exception.Message)"
+}
+if ($failures.Count) {
+    throw "$($failures -join ' ') Clu was not run. Keep the recording in $Out."
+}
+Write-Host "Master Control stopped on request."
 Write-Host ""
 Write-Host "Clu:"
-& $MasterControl clu "$log" "$disk"
+# Windows PowerShell can turn redirected standard error into an error record.
+# Keep the diagnostic and judge the replay by the native command's own exit.
+$preference = $ErrorActionPreference
+try {
+    $ErrorActionPreference = 'Continue'
+    $global:LASTEXITCODE = $null
+    & $MasterControl clu "$log" "$disk"
+    $replayExit = $global:LASTEXITCODE
+} catch {
+    throw "Could not start Clu. Keep the recording in $Out. $($_.Exception.Message)"
+} finally {
+    $ErrorActionPreference = $preference
+}
+if ($null -eq $replayExit) {
+    throw "Could not start Clu. Keep the recording in $Out."
+}
+if ($replayExit -ne 0) {
+    throw "Clu failed (exit $replayExit). Check the log and Disk in $Out."
+}
 Write-Host ""
 Write-Host "The life is in $Out."

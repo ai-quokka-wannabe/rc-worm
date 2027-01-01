@@ -117,7 +117,8 @@ python tools/check_deploy.py build/windows-msvc-deploy/programs
 The install runs `windeployqt --compiler-runtime` on the DLL and leaves a closed set beside it -
 the worm, Qt Core, Gui and Widgets, the platform plugin and the style - and `check_deploy.py`
 judges exactly that: every import beside the worm or Windows' own, nothing from the kit's
-directory or the build tree. Copy `build/windows-msvc-deploy/programs/*` into the Grid's
+directory or the build tree. [Create the destination](FIRST_LIFE.md#what-runs) if needed,
+then copy `build/windows-msvc-deploy/programs/*` into the Grid's
 `programs/` (beside `TronGridLite.exe`); the Grid loads a Program with its own directory on the
 search path, so **no Qt needs to be on the `PATH`**. `TronGridLite --list-programs` then says
 `rc_worm - USABLE`.

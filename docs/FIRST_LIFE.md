@@ -28,9 +28,12 @@ judged a closed set (PANEL.md § Deployment):
 ```powershell
 cmake --install build\windows-msvc --config Release --prefix build\windows-msvc-deploy
 python tools\check_deploy.py build\windows-msvc-deploy\programs
-Copy-Item -Recurse -Force build\windows-msvc-deploy\programs\* <grid>\programs\
+$programs = '..\tron-grid-lite\build\windows-msvc\src\Release\programs'
+New-Item -ItemType Directory -Force -Path $programs | Out-Null
+Copy-Item -Recurse -Force build\windows-msvc-deploy\programs\* -Destination $programs
 ```
 
+Set `$programs` to the directory beside your own `TronGridLite.exe` if you use another build.
 No Qt on the PATH is needed: the Grid loads a Program with its own directory on the search
 path, and the panel puts that directory on Qt's.
 
@@ -107,6 +110,13 @@ the panel's status line:
 Clu's verdict ends the life: `master-control clu life.log life.disk` re-simulates every logged
 intent and compares its hashes with the Disk's. Agreed means the Disk is the world it
 describes; anything else names the tick that lies.
+
+The script reports the location of a completed life only after Clu succeeds. If Master
+Control exits with an error, the script keeps its exit code, tries to close both clients
+and skips replay. A client that has already left needs no further attention. If either
+client fails to close, the script reports that failure too and skips replay. The script
+reports a failure to start Clu separately. Once Clu runs, its exit code decides the result,
+even if you capture its diagnostics with `2>&1`. Keep the output directory for diagnosis.
 
 What the life showed wrong goes back as issues to the repository whose business it is - the
 Grid (rendering, senses, hosting), Master Control (physics, the roster, the record) or Link (the
