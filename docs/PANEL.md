@@ -109,16 +109,18 @@ Drawn from the seam's structs at the Qt side's edge, nothing more than the worm 
   filled with its value through the same tone curve the Grid's window uses (one channel grey,
   three as they come). The first body's two eyes of one sample each are two discs.
 - **Ears**: the band-by-bin histogram each ear is, bands as rows with their edges in kHz, bins as
-  columns; each arrival a column at its onset, cyan approaching, orange receding. An arrival is
-  one tick's event, gone before a human reads it, so each ear keeps its last arrivals for a
-  second, dimmed, and says the tick they came in, how many, the first's onset and radial
-  velocity. The worm's own call is the proof: 0.58 ms at both ears (0.2 m at the speed of
+  columns. Each arrival marks its onset in cyan if the source is approaching and orange
+  if its distance is steady or increasing. Each ear keeps a set of columns for up to 32
+  ticks, dimmed after the first tick. New arrivals in that ear replace the whole set.
+  The label at the foot of the histogram keeps the tick, count and first arrival's onset and
+  radial velocity until the next set replaces them. The worm's own call is the proof: 0.58 ms at both ears (0.2 m at the speed of
   sound) and two echoes off the floor and a riser, seen in the first rehearsal. Since the
   chain scrapes (master-control #34) and the Grid delivers scrapes to creature ears
   (tron-grid-lite #119), a dragging worm hears its own spikes on the floor: both ears light in
   the earliest bins with fading tails - the head's scratch and the seven segments at their
-  spacings behind it - and the arrival count stays zero, because a scrape has no onset to
-  range from. Energy without an arrival is a scrape; a column is a call.
+  spacings behind it. The scrape and the steady hum carry energy without an onset to
+  range from. Watch for the extra energy as the spikes drag. An arrival column can mark
+  a creature's call or the sound of an orb disappearing.
 - **Feel**: the contacts where they happened on the body from above, each with its normal, and
   the numbers - impulse, depth, slip - beside; the specific force, the
   angular velocity, the irradiance. No speed over the ground: no animal feels one, so since Program
@@ -209,8 +211,8 @@ The Grid looks in `programs/`; the worm and what it needs land there:
   every plugin under it, every import must be beside the worm or Windows' own (the Universal C
   and Visual C++ runtimes count as Windows' own - the redistributable is what
   `--compiler-runtime` ships - as does Windows' ICU, which the MSVC kits link rather than ship).
-  The closed set today is six libraries: the worm, Qt Core, Gui and Widgets, the platform plugin
-  and the style. CI runs it on every Windows Qt leg.
+  The number of libraries depends on the kit. What matters is that the checker reports a
+  closed set. CI runs it on every Windows Qt leg.
 - The Grid finds them because it loads a Program with its own directory on the search path
   (tron-grid-lite `LoadLibraryEx` with `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR`; `$ORIGIN` on Linux) -
   proven on the desk with no Qt on the PATH.
@@ -218,8 +220,6 @@ The Grid looks in `programs/`; the worm and what it needs land there:
   system's otherwise; bundling a Linux Qt is not done here - the Grid on Linux has a Qt 6.11
   kit beside it or on its library path, and `ldd` is recorded per Qt build for the day that changes.
 
-## Not yet
+## What survives derez
 
-- One window per creature; the Grid may rez several, and each gets its own.
-- No settings persistence, no shortcuts beyond the six keys: the User has three words to give,
-  and the panel shows no more than the worm knows.
+Each creature gets its own window. The panel keeps no settings between lives.

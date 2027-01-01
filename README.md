@@ -17,12 +17,17 @@ same way on top of it, and letting go relaxes the wave. Drawn by
 
 - **Build and test**, from a Visual Studio x64 shell with Qt 6.11.2 at `C:\Qt\6.11.2`:
   `cmake --workflow --preset windows-msvc` (configure, build and test, Debug and Release). On
-  Linux: `cmake --preset linux-gcc -DCMAKE_PREFIX_PATH=~/Qt/6.11.2/gcc_64`, then
-  `cmake --workflow --preset linux-gcc`. No Qt at all? Add `-DRC_WORM_PANEL=OFF` to the configure.
-- **Deploy** beside the Grid: `cmake --install build/windows-msvc --config Release --prefix build/windows-msvc-deploy`,
+  Linux, run `cmake --preset linux-gcc -DCMAKE_PREFIX_PATH="$HOME/Qt/6.11.2/gcc_64"`, then
+  `cmake --workflow --preset linux-gcc`. Without Qt, run `cmake --preset <preset> -DRC_WORM_PANEL=OFF`
+  before the matching workflow. To bring back the panel on Linux, run
+  `cmake --preset linux-gcc -DRC_WORM_PANEL=ON -DCMAKE_PREFIX_PATH="$HOME/Qt/6.11.2/gcc_64"`
+  before that workflow.
+- **Deploy on Windows** beside the Grid: `cmake --install build/windows-msvc --config Release --prefix build/windows-msvc-deploy`,
   then `python tools/check_deploy.py build/windows-msvc-deploy/programs`, and copy that directory's
   contents into the Grid's `programs/`. [docs/DEV_ENV_SETUP.md](docs/DEV_ENV_SETUP.md) walks every
-  step from nothing, and [docs/FIRST_LIFE.md](docs/FIRST_LIFE.md) is how you then live a life with it.
+  step from nothing. The [first life script](docs/FIRST_LIFE.md) needs the Windows panel. After a
+  build without Qt, install the matching kit, configure with `cmake --preset windows-msvc -DRC_WORM_PANEL=ON`,
+  rebuild with the workflow above and repeat the install, check and copy of the whole deployment.
 - **Pick something to do:** the
   [good first issues](https://github.com/ai-quokka-wannabe/rc-worm/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
   are sized for a first pull request, and [CONTRIBUTING.md](CONTRIBUTING.md) says how one is made
@@ -115,10 +120,10 @@ agrees with.
 
 ![The rc-worm panel: two eyes, two ears as frequency histograms, the felt chain of eight segments, the left and right amphids' smell bars, and the forward, turn and voice sliders with the call and brake buttons](docs/media/panel.webp)
 
-*The panel during a live life. Read it honestly: the sliders ask for 1.00 m/s, yet the body reports
-0.00 - the world dropped the late intents
-([tron-grid-lite#170](https://github.com/ai-quokka-wannabe/tron-grid-lite/issues/170)), and the smell
-bars sit full at a dense 0.43 orbs per 100 m^2. Both are open; the panel is how you see them.*
+*An earlier life. The panel caught [late intents](https://github.com/ai-quokka-wannabe/tron-grid-lite/issues/170)
+and full smell bars on a crowded floor. Master Control has since shortened the world's step.
+Since ABI 12 the panel shows force, angular velocity and
+the joints and contacts in place of speed over the ground.*
 
 **The panel.** The User is the brain: a Qt Widgets window on the Program's own thread shows
 what the worm senses - eyes where they look, ears as the histograms they are with every
@@ -176,7 +181,8 @@ CMake 3.25+, Ninja, a C++20 compiler, and - for the panel - Qt 6.11 for the kit 
 --preset <preset>` configures, builds and tests Debug and Release.
 
 The library lands in `build/<preset>/bin/<config>/`; copy it into the Grid's `programs/`
-directory beside `TronGridLite` and run `TronGridLite --program rc_worm`. With the panel built
+directory beside `TronGridLite`. Check with `TronGridLite --list-programs`. With Master Control
+listening on port 47000, run `TronGridLite 127.0.0.1:47000 --program rc_worm`. With the panel built
 on Windows, install it instead: `cmake --install` runs `windeployqt` beside the library,
 `tools/check_deploy.py` judges the set, and the Grid loads it with no Qt on the PATH
 ([docs/PANEL.md](docs/PANEL.md#deployment)).
