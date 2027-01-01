@@ -177,7 +177,11 @@ by the screen; the header states the declaration - the chain included - and
   dropped, never left holding last tick's values; every reported pump counted when only the newest
   tick is taken; the mailbox's latest-once and the latch; the worm's fresh / repeated x4 /
   braked sequence with the test playing the panel; two thousand offers from another thread
-  never lose the newest word.
+  never lose the newest word. One case hands the eight-segment worm ticks 7 and 9 before
+  the panel polls. The snapshot for tick 9 must contain both eyes and ears, the arrivals,
+  irradiance, touch, all seven joint angles and loads, both balance readings, the bite
+  and every receptor on both amphids. Changing borrowed samples after the call must
+  leave that snapshot intact.
 - `tst_panel` (Qt Test, on Qt Test's own thread): the window draws the newest tick, offers what
   the keys say, latches a call once; the feel draws the declared chain before any tick; the
   smell view draws a saturated receptor in its own amphid's half and nothing in the other's,
