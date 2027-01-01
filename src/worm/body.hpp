@@ -26,8 +26,8 @@
     faces and a green neon tube along every edge. The shape lives in this Program (the Grid
     decides the senses, the Program brings the body - PROGRAM_INTERFACE.md), built once at first
     use from the golden ratio and a fixed orientation, and lent to the Grid through a
-    `TglRenderModel` whose arrays point at the body's own storage - borrowed for the rez call,
-    exactly as the ABI states.
+    `TglRenderModel` whose arrays point at the body's own storage. It survives the return from
+    program_rez so the Grid can take its copy.
 
     Vanilla C++20, no Qt: a body is arithmetic. docs/BODY.md carries the numbers and the why.
 */
@@ -76,7 +76,7 @@ namespace WormLib
         //! The one body, built on first use - deterministic arithmetic, no randomness, same bytes every time.
         [[nodiscard]] static const Body& theWorm();
 
-        //! Fills a model with pointers into this body's storage. The Grid copies before program_rez returns.
+        //! Fills a model with pointers into this body's storage. The Grid copies after program_rez returns.
         void lend(TglRenderModel& model) const noexcept;
 
         [[nodiscard]] const std::vector<float>& positions() const noexcept

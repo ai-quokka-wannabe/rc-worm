@@ -235,6 +235,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The vendored header matches the Grid again.** The comments now describe the chain's
+  joints and the angular velocity the world reports, and omit the retired speed reading.
+  The declarations and fingerprint stay at Program ABI 12.
+
 - **A first build on either system.** The guides now pass the Linux kit's full path to CMake,
   show how to install the library beside the Grid and explain how to switch the panel back on
   after a build without Qt. The panel picture is dated by its old speed reading. The first

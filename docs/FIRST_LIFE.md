@@ -36,20 +36,23 @@ path, and the panel puts that directory on Qt's.
 
 ## At the keys
 
-The panel is the worm's senses and its three controls, nothing more (PANEL.md § The window):
+Use `--program rc_worm` to steer, as the script does. With `--watch rc_worm` the panel
+can show the worm's senses, but the host sends no actions.
 
 - `W`/`S` run the worm's wave at full strength forward and in reverse, `A`/`D` bend the body
   left and right on top of it - both ramp over half a second the way muscles do, and how far
-  the worm gets is the floor's answer - `Space` calls once, `X` brakes. The sliders hold a
+  the worm gets is the floor's answer - `Space` asks for a call, `X` brakes. The sliders hold a
   course when no key is held.
 - Release the keys with the sliders at zero and the next tick asks for rest: the wave relaxes
   and the body comes to rest as the floor lets it. A panel that stalls or dies falls silent, and
-  the worm repeats the last word for four ticks and then brakes the same way - the panel's
+  the worm repeats the last motion for four delivered ticks and then brakes the same way - the panel's
   silence rule (PANEL.md § The silence rule).
 - The eyes are two discs, head and tail, one sample each: a value above one is the eye looking
-  at a neon tube. The ears light the early bins with the Grid's own hum; a call of your own
-  arrives on the next tick, loudest and first, at both ears. Its onset is 0.58 ms while
-  standing, with the ear 0.2 m from the voice. Cyan means the distance is falling, orange
+  at a neon tube. The ears light the early bins with the Grid's own hum. When the world
+  applies a call, the direct sound reaches both ears on that tick. The host can skip that
+  tick, or a later snapshot can replace it before the panel polls. Either way the panel
+  misses the mark. The direct onset is 0.58 ms while standing, with the ear 0.2 m from
+  the voice. Cyan means the distance is falling, orange
   that it is steady or increasing. Each ear keeps the latest set of columns for up to
   32 ticks. A new set replaces them at once. The label at the foot of the histogram keeps
   the last arrival's tick until the next set appears. The feel shows every contact with the

@@ -68,11 +68,10 @@ the panel with it. Not a bug of the panel's, but worth knowing before chasing on
   never a backlog.
 - **Intent, panel to tick.** `offerIntent` is latest-wins for the forward and turn words (the
   `Intent`'s `forward_speed` and `turn_rate`, which the gait reads as fractions of the body's
-  bounds); a **call is latched** - the loudest vocalisation offered since the tick last took is
-  what the tick gets, and then it is cleared. A call is one burst per tick
-  (PROGRAM_INTERFACE.md), the panel polls at 25 ms and the Grid ticks at 31.25 ms, so without
-  the latch the panel's own next poll could overwrite a call before any tick heard it. With it
-  a call sounds exactly once.
+  bounds). A **call is latched**. The next `program_tick` takes the loudest pending call
+  once and clears it. The panel polls every 25 ms and the Grid ticks every 31.25 ms, so
+  the latch keeps a later poll from cancelling the call. Only `--program` sends actions
+  to Master Control. A watcher can take the same call without sending it.
 - **Fixed capacities, counted drops.** The snapshot never allocates. A body richer than
   `SEAM_EYES_MAX` eyes of `SEAM_EYE_SAMPLES_MAX` samples, `SEAM_EARS_MAX` ears of
   `SEAM_EAR_BANDS_MAX` x `SEAM_EAR_BINS_MAX`, or `SEAM_CONTACTS_MAX` contacts is not silently
@@ -82,20 +81,23 @@ the panel with it. Not a bug of the panel's, but worth knowing before chasing on
   as the Program ABI requires. The panel names the losses in magenta. It also counts views
   missing from the declared set without counting a missing array twice. The absent views
   go dark on that tick. Remembered arrivals still carry the tick they came in.
-- **The gut is counted, not just copied.** A pump lives one tick - one bite on every ninth tick at
-  32 Hz, the world's 3.5 Hz pumping - and latest-wins would let the panel poll straight past most of them. So
-  `snapshotSenses` adds each tick's `intake` into `intake_total`, counts `pumps` and keeps
-  `last_pump_tick` in the worm's one snapshot, which lives as long as the worm: the panel reads
-  every bite the gut reported, and the seam infers nothing it did not report.
+- **The gut.** A pump lasts one tick. On each tick the host delivers, `snapshotSenses` adds
+  the reported `intake` to `intake_total`, counts `pumps` and keeps `last_pump_tick` in the
+  worm's snapshot. A panel that misses a poll still sees the total on its next poll. The host
+  can skip world ticks while the worm is busy. If it delivers ticks 8 and 10, a bite on tick 9
+  never reaches the worm and cannot enter the total.
 
 ## The silence rule
 
-A tick that finds no new intent repeats the last one for `PANEL_REPEAT_TICKS` (four: an eighth of
-a second at 32 Hz) and then brakes - zeroes, and the wave relaxes until the body comes to rest as
-the floor lets it. The panel offers an intent on **every poll**, changed or not, so a live panel
-is a stream and a stalled or dead one is silence the worm can tell within five ticks. A repeat
-repeats the motion, never the voice. The wire's own rule (`LNK_ACTIONS_REPEAT_TICKS`) has the
-same shape one layer down; this one is the panel's.
+The panel offers an intent on **every poll**, even when the controls have not changed.
+If it falls silent, the worm repeats the last motion without the voice for the next
+`PANEL_REPEAT_TICKS` calls to `program_tick`. On the fifth call it brakes. The wave relaxes
+until the body comes to rest as the floor lets it.
+
+The four repeats take an eighth of a second with uninterrupted delivery at 32 Hz.
+Skipped world ticks spend none of them. If a fresh word arrives on tick 10 and the next
+call is on tick 20 with no new word, that call spends one repeat and leaves three.
+The wire has its own repeat budget (`LNK_ACTIONS_REPEAT_TICKS`).
 
 `Worm::lastApplied()` names how each tick's answer came to be - `Fresh`, `Repeated`, `Braked` -
 for the tests and for a log.
@@ -140,18 +142,18 @@ Drawn from the seam's structs at the Qt side's edge, nothing more than the worm 
   the body it declared. Where the chain *is* stays the world's, heard through the ears.
 - **Smell and gut** (Program ABI 11, beneath the feel): a disc that lights orange for four ticks
   after each pump and is dark between, so the worm's 3.5 Hz pumping reads as a pulse, and beside
-  it what this tick swallowed, the pumps since rez, the bites they brought and the tick of the
+  it what this tick swallowed, the pumps reported since rez, the bites they brought and the tick of the
   last (`TglSenses::intake`, counted by the seam). Below, the left amphid and then the right,
   each its eight receptor types as green bars of the bound fraction, empty at the bottom of the
   box and saturated at its top (`TglSenses::odour`). The bars are readings, not a map: nothing
   says which orb, how far or which way, because the worm is not told - a User who wants the food
   swings the head and watches the bars move, as the worm would. A reading outside [0, 1] is the
   world breaking its word, drawn clamped in magenta rather than trimmed silently.
-- **Controls**: forward, turn (left positive, as the ABI has it) and voice sliders scaled to the
-  body's own bounds; `W`/`S`, `A`/`D` override the sliders while held, `Space` calls once at the
-  voice slider's strength, `X` brakes. Switch windows and the sliders take over again, even if a key
+- **Controls with `--program rc_worm`.** The forward, turn (left positive) and voice sliders use
+  the body's own bounds. `W`/`S`, `A`/`D` override the sliders while held. `Space` offers a call
+  at the voice slider's strength. `X` brakes. Switch windows and the sliders take over again, even if a key
   was down. Close the panel and it offers a brake once, then falls silent until derez. A call
-  already latched still sounds once. Since the third ruling (2026-08-28: the undulation
+  already latched still reaches the next callback, if there is one. Since the third ruling (2026-08-28: the undulation
   propels) the forward and turn are not a speed and a heading. This body is a chain, a row of
   servos at its pivots with no velocity actuator, and its gait is its own (`src/worm/gait.hpp`):
   the forward word is how hard the wave of joint angles runs - and the other way for reverse -
@@ -169,7 +171,7 @@ by the screen; the header states the declaration - the chain included - and
 
 - `seam_tests` (deviceless, the flagship's `testing`): copies whole with drops counted, the
   gut and every amphid's every receptor in its slot; a view with a count and no array counted as
-  dropped, never left holding last tick's values; every pump counted when only the newest
+  dropped, never left holding last tick's values; every reported pump counted when only the newest
   tick is taken; the mailbox's latest-once and the latch; the worm's fresh / repeated x4 /
   braked sequence with the test playing the panel; two thousand offers from another thread
   never lose the newest word.
