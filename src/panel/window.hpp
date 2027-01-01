@@ -177,11 +177,14 @@ namespace PanelLib
         void setPollIntervalMs(int milliseconds);
 
     protected:
+        bool event(QEvent* event) override;
+        void closeEvent(QCloseEvent* event) override;
         void keyPressEvent(QKeyEvent* event) override;
         void keyReleaseEvent(QKeyEvent* event) override;
 
     private:
         void poll();
+        void releaseKeys();
         void brake();
         void updateHeader();
 

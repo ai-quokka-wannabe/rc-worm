@@ -131,8 +131,9 @@ is designed ahead of those decisions, and nothing is promised by a date.
 - **The panel.** The eyes, the ears with every arrival marked cyan approaching or orange
   receding, the feel from above, the joints and their loads, the chain bent as the servos report,
   the gut's pumps and the two amphids' eight readings each;
-  `W`/`S`, `A`/`D`, `Space`, `X` and sliders. A worm nobody steers repeats four ticks and brakes,
-  and every sense the seam has to drop is counted and named in magenta. [PANEL.md](PANEL.md)
+  `W`/`S`, `A`/`D`, `Space`, `X` and sliders. Switch windows and the sliders hold the course.
+  Close the panel and it asks for a brake at once. If polling stalls, the worm repeats the
+  motion for four ticks and then brakes. The panel names dropped senses in magenta. [PANEL.md](PANEL.md)
   carries the threads, the seam and the why.
 - **The first life.** `tools/first_life.ps1` starts Master Control recording a Disk and a log,
   the Grid's window and the Grid's host with the worm and its panel, and runs Clu at the end;

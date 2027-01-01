@@ -256,6 +256,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A closed panel stops steering.** Closing the window left its timer running until derez, so
+  a worm could keep moving on a word the User could no longer change. The panel now offers a
+  brake and stops polling. Changing windows releases the keys and leaves the sliders in charge.
+
 - **The worm no longer reads a speed over the ground (Program ABI 12).** The vendored header follows
   tron-grid-lite#190: the Grid filled `body_forward_speed`, `body_vertical_speed` and `body_turn_rate` from the
   world's exact velocity, a sense no animal has (tron-grid-lite#189). The seam and the panel drop them; the panel's

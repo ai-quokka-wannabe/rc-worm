@@ -143,7 +143,9 @@ Drawn from the seam's structs at the Qt side's edge, nothing more than the worm 
   world breaking its word, drawn clamped in magenta rather than trimmed silently.
 - **Controls**: forward, turn (left positive, as the ABI has it) and voice sliders scaled to the
   body's own bounds; `W`/`S`, `A`/`D` override the sliders while held, `Space` calls once at the
-  voice slider's strength, `X` brakes. Since the third ruling (2026-08-28: the undulation
+  voice slider's strength, `X` brakes. Switch windows and the sliders take over again, even if a key
+  was down. Close the panel and it offers a brake once, then falls silent until derez. A call
+  already latched still sounds once. Since the third ruling (2026-08-28: the undulation
   propels) the forward and turn are not a speed and a heading. This body is a chain, a row of
   servos at its pivots with no velocity actuator, and its gait is its own (`src/worm/gait.hpp`):
   the forward word is how hard the wave of joint angles runs - and the other way for reverse -

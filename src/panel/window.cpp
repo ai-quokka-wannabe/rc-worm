@@ -16,6 +16,7 @@
 #include "window.hpp"
 
 #include <QtCore/QTimer>
+#include <QtGui/QCloseEvent>
 #include <QtGui/QColor>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
@@ -772,10 +773,34 @@ namespace PanelLib
     {
         m_forward->setValue(0);
         m_turn->setValue(0);
+        releaseKeys();
+    }
+
+    void PanelWindow::releaseKeys()
+    {
         m_forward_held = false;
         m_reverse_held = false;
         m_left_held = false;
         m_right_held = false;
+    }
+
+    bool PanelWindow::event(QEvent* const event)
+    {
+        // A key released in another window never comes back here. The sliders still hold a course.
+        if (event->type() == QEvent::WindowDeactivate) {
+            releaseKeys();
+        }
+        return QWidget::event(event);
+    }
+
+    void PanelWindow::closeEvent(QCloseEvent* const event)
+    {
+        // Closing hides the panel until derez. Its timer would otherwise steer the worm unseen.
+        stopPolling();
+        brake();
+        m_call_pending = false;
+        m_mailbox.offerIntent(WormLib::Intent{});
+        QWidget::closeEvent(event);
     }
 
     void PanelWindow::keyPressEvent(QKeyEvent* const event)

@@ -124,7 +124,8 @@ what the worm senses - eyes where they look, ears as the histograms they are wit
 arrival marked, the feel of the floor from above, the two amphids' smell as bars and the gut's
 count of every bite - and takes forward, turn and voice from keys
 or sliders scaled to the body's bounds. The tick never waits for it: a vanilla-C++20 mailbox of
-plain structs sits between them, and a worm nobody steers repeats four ticks and brakes. It
+plain structs sits between them. Switch windows and the sliders take over from the keys. Close
+the panel and it asks the worm to brake. A stalled panel gets four ticks of repeat before the brake. It
 deploys beside `rc_worm.dll` with `windeployqt`, judged a closed set by `tools/check_deploy.py`,
 and the Grid loads it with no Qt on the PATH. [docs/PANEL.md](docs/PANEL.md) carries the
 threads, the seam and the why. [docs/FIRST_LIFE.md](docs/FIRST_LIFE.md) and
