@@ -44,9 +44,9 @@ flowchart LR
         keys["Keys W/S, A/D, Space, X<br/>and the sliders"]
         views["Eyes, ears, feel,<br/>smell and gut views"]
     end
-    subgraph program["rc_worm: the Grid's tick thread, 32 Hz"]
+    subgraph program["rc_worm: the Grid's tick thread, nominally 32 Hz"]
         mailbox[("Mailbox<br/>src/worm/seam.hpp")]
-        worm["Worm::tick<br/>fresh word, repeat up to 4 ticks, or brake"]
+        worm["Worm::tick<br/>fresh word, repeat up to 4 callbacks, or brake"]
         gait["Gait::tick<br/>travelling wave + turn bend"]
     end
     subgraph world["TronGrid Lite and Master Control"]
@@ -80,9 +80,10 @@ the tick between the Grid and Master Control.
 ## What a Program Is
 
 The first inhabitant of the Grid. A Program is a shared library the Grid loads through its
-Program ABI (`tgl_program_abi.h`): it is handed a body, it receives what that body senses
-every tick - its eyes, its ears, its feel of the floor - and it answers with what the body
-should do. This Program's brain is a User at a control panel: a Qt window shows the User what
+Program ABI (`tgl_program_abi.h`). On each tick the host delivers, the Program receives what
+its body senses - its eyes, its ears, its feel of the floor - and answers with what the body
+should do. The host can skip world ticks while the Program is busy.
+This Program's brain is a User at a control panel: a Qt window shows the User what
 the worm sees and hears, and the User steers. Remote-controlled, because the first creature
 to live in a world should be one whose every action somebody can explain. Steered from that
 panel, the worm is also the first step on the human side of the organisation's
@@ -108,7 +109,7 @@ multi-year arc taken in baby steps - is told on the organisation's
 
 **The Program that loads.** `rc_worm.dll` / `librc_worm.so`: one exported symbol,
 `tglGetProgramVTable`, behind which a worm is rezzed, ticked and derezzed exactly as the Program
-ABI states - vanilla C++20, `noexcept` at every boundary, answering every tick with the angles
+ABI states - vanilla C++20, `noexcept` at every boundary, answering each delivered tick with the angles
 its own gait asks of its servos. It builds on every compiler the flagship supports with every Qt
 kit on the owner's machine - and, on the runners, with Qt fetched by the repository's own
 composite action (aqtinstall through `pipx`, pinned; GitHub-owned actions only) - and every one
@@ -126,12 +127,12 @@ Since ABI 12 the panel shows force, angular velocity and
 the joints and contacts in place of speed over the ground.*
 
 **The panel.** The User is the brain: a Qt Widgets window on the Program's own thread shows
-what the worm senses - eyes where they look, ears as the histograms they are with every
-arrival marked, the feel of the floor from above, the two amphids' smell as bars and the gut's
-count of every bite - and takes forward, turn and voice from keys
+what the worm senses - eyes where they look, ears as histograms with the latest arrivals
+marked, the feel of the floor from above, the two amphids' smell as bars and a count of the
+bites reported on delivered ticks - and takes forward, turn and voice from keys
 or sliders scaled to the body's bounds. The tick never waits for it: a vanilla-C++20 mailbox of
 plain structs sits between them. Switch windows and the sliders take over from the keys. Close
-the panel and it asks the worm to brake. A stalled panel gets four ticks of repeat before the brake. It
+the panel and it asks the worm to brake. A stalled panel gets four delivered ticks of repeat before the brake. It
 deploys beside `rc_worm.dll` with `windeployqt`, judged a closed set by `tools/check_deploy.py`,
 and the Grid loads it with no Qt on the PATH. [docs/PANEL.md](docs/PANEL.md) carries the
 threads, the seam and the why. [docs/FIRST_LIFE.md](docs/FIRST_LIFE.md) and

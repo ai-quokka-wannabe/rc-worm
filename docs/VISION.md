@@ -91,8 +91,9 @@ worm, towards one world.
 
 **The first creature on its own client.** That part of the arc is already how this worm lives, on
 one machine: a TronGrid Lite creature host loads `rc_worm`, the worm lends the Grid its body at
-`program_rez`, and every tick the host hands it what that body senses and takes back what the
-body should do. Master Control holds the world the worm lives in; the worm never sees Master
+`program_rez`, and on each tick the host delivers, the worm receives what that body senses
+and answers with what it should do. The host can skip ticks while the worm is busy.
+Master Control holds the world the worm lives in; the worm never sees Master
 Control at all.
 
 **v0 of the human client, not a throwaway.** What that first step on the human side holds today:
@@ -128,12 +129,13 @@ is designed ahead of those decisions, and nothing is promised by a date.
 - **The gait.** Lateral undulation: a travelling wave of servo targets four segments long, at
   0.45 Hz at full forward, the turn a bend on top, everything ramping the way muscles do. It is
   open-loop for now: what the worm feels is on the panel before it is in the controller.
-- **The panel.** The eyes, the ears with every arrival marked cyan approaching or orange
-  receding, the feel from above, the joints and their loads, the chain bent as the servos report,
+- **The panel.** The eyes, the ears with the latest arrivals marked cyan for an approaching
+  source and orange for a steady or increasing distance, the feel from above,
+  the joints and their loads, the chain bent as the servos report,
   the gut's pumps and the two amphids' eight readings each;
   `W`/`S`, `A`/`D`, `Space`, `X` and sliders. Switch windows and the sliders hold the course.
   Close the panel and it asks for a brake at once. If polling stalls, the worm repeats the
-  motion for four ticks and then brakes. The panel names dropped senses in magenta. [PANEL.md](PANEL.md)
+  motion for four delivered ticks and then brakes. The panel names dropped senses in magenta. [PANEL.md](PANEL.md)
   carries the threads, the seam and the why.
 - **The first life.** `tools/first_life.ps1` starts Master Control recording a Disk and a log,
   the Grid's window and the Grid's host with the worm and its panel, and runs Clu at the end;

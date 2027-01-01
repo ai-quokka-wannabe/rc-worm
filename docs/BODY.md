@@ -6,8 +6,8 @@ decides the senses, the Program brings the body - and this page carries the numb
 
 The body is vanilla C++20 in `src/worm/body.{hpp,cpp}`: arithmetic from the golden ratio and a
 fixed orientation, built once at first use, lent to the Grid through a `TglRenderModel` whose
-arrays point at the body's own storage. The Grid copies before `program_rez` returns, exactly as
-the ABI states, so nothing is handed over and nothing is freed.
+arrays point at the body's own storage. That storage survives the return from `program_rez`
+so the Grid can validate and copy the arrays. The worm keeps ownership.
 
 ## Why an icosahedron
 

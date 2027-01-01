@@ -28,7 +28,7 @@
     intends cross to the panel (when there is one) through the seam's plain structs; this class is
     the tick's side of that seam.
 
-    Etape 4: the User is the brain. Every tick the worm publishes what it sensed and answers with
+    Etape 4: the User is the brain. On each delivered tick the worm publishes its senses and answers with
     the newest intent the panel offered, which its gait turns into the angle each servo is asked
     to hold; a tick that finds no new intent repeats the last one for PANEL_REPEAT_TICKS and then
     brakes - the panel's silence, like the network's, is a repeat and then a brake. A braked worm
@@ -74,7 +74,7 @@ namespace WormLib
             return m_body.creature_id;
         }
 
-        //! The senses the Grid gave this body: how many eyes and ears arrive each tick.
+        //! The numbers of eyes and ears the Grid declared at rez.
         [[nodiscard]] std::uint32_t eyeCount() const noexcept
         {
             return m_body.eye_count + m_body.eyes_dropped;
@@ -109,7 +109,7 @@ namespace WormLib
             return m_gait;
         }
 
-        //! Ticks of repeat left before silence becomes a brake.
+        //! Calls to program_tick that can still repeat the motion before silence becomes a brake.
         [[nodiscard]] std::uint32_t repeatBudget() const noexcept
         {
             return m_repeat_budget;
