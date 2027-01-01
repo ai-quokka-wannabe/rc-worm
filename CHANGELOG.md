@@ -235,6 +235,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A first build on either system.** The guides now pass the Linux kit's full path to CMake,
+  show how to install the library beside the Grid and explain how to switch the panel back on
+  after a build without Qt. The panel picture is dated by its old speed reading. The first
+  life now distinguishes the floor scrape from the hum that carries on when the worm stops.
+
 - **The Long Arc has six copies.** The organisation's open research lab,
   [iso-lab](https://github.com/ai-quokka-wannabe/iso-lab), carries the block in its own
   `docs/VISION.md`, so the guard comment above the block in `docs/VISION.md` now says "Change all six
@@ -250,8 +255,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the guides. Under 23 the formatter reformats nothing in the tree - twenty-seven files
   unchanged - so the gate moves and the code does not.
 - `docs/PANEL.md` and `docs/FIRST_LIFE.md` say what a dragging worm now hears: its own spikes on
-  the floor, in the ears' earliest bins with fading tails and an arrival count that stays at
-  zero (master-control #34 sounds the scrapes, tron-grid-lite #119 delivers them to creature
+  the floor, in the ears' earliest bins with fading tails. The scrape itself adds no
+  arrivals (master-control #34 sounds the scrapes, tron-grid-lite #119 delivers them to creature
   ears). What to look for, and what would be a finding, is written down for the first life.
 
 ### Fixed

@@ -13,6 +13,7 @@ Three processes, three console windows, all on one machine:
 | The Grid's window | `TronGridLite 127.0.0.1:<port> --window` | the User's eyes: fly with WASD, look with the mouse, Tab captures the cursor |
 | The Grid's host | `TronGridLite 127.0.0.1:<port> --program rc_worm` | rezzes the worm from `programs/` and opens the panel from inside itself |
 
+The script requires the [Windows panel and its complete deployment](DEV_ENV_SETUP.md#the-first-life).
 `tools/first_life.ps1` starts all three, waits for Master Control to end (Ctrl+C in its window,
 or close it: the world stops on request - the tick in hand finishes, the log gets its end
 line, the Disk closes - and the host then leaves on its own), and runs Clu on what was recorded:
@@ -47,10 +48,12 @@ The panel is the worm's senses and its three controls, nothing more (PANEL.md §
   silence rule (PANEL.md § The silence rule).
 - The eyes are two discs, head and tail, one sample each: a value above one is the eye looking
   at a neon tube. The ears light the early bins with the Grid's own hum; a call of your own
-  arrives on the next tick, loudest and first, at both ears - marked cyan (approaching) or
-  orange (receding) at its onset, and remembered for a second in the line under the histogram
-  with the tick it came in (0.58 ms while standing: the ear is 0.2 m from the voice). The feel
-  shows every contact with the floor, and what a riser feels like when you drive into one.
+  arrives on the next tick, loudest and first, at both ears. Its onset is 0.58 ms while
+  standing, with the ear 0.2 m from the voice. Cyan means the distance is falling, orange
+  that it is steady or increasing. Each ear keeps the latest set of columns for up to
+  32 ticks. A new set replaces them at once. The label at the foot of the histogram keeps
+  the last arrival's tick until the next set appears. The feel shows every contact with the
+  floor, and what a riser feels like when you drive into one.
 
 ## What the rehearsal found
 
@@ -78,18 +81,21 @@ the panel's status line:
 - **The body and the world disagree.** The window shows the worm somewhere the panel's contacts
   do not explain; a riser the eyes saw that the feel never touched; a slip the feel reports on a
   floor that looks flat.
-- **Sound out of place.** A call heard before it was made, an arrival at an ear with no source in
-  the window, an echo from a wall that is not there, a hum louder at one ear than the other
-  while standing still.
+- **Sound out of place.** Listen for a call heard before it was made, an echo from a wall that
+  is missing, or a hum louder at one ear while standing still. Before reporting an arrival with
+  no visible source, check its labelled tick for an orb disappearing. Its column can linger
+  for another 31 ticks.
 - **The worm's own scrape.** Dragging, both ears should light in the earliest bins with fading
-  tails (its own spikes on the floor, head first, the tail at its spacings behind) and go dark
-  within a second of stopping; the arrival count must stay at zero while nobody calls - a
-  scrape is energy without an onset. An arrival from a scrape, a scrape heard while standing
-  still, or ears that stay lit after the stop are all findings against tron-grid-lite or
+  tails (its own spikes on the floor, head first, the tail at its spacings behind). When the
+  worm stops, listen for the scrape to die away over the Grid's steady hum. The arrival count
+  should stay at zero unless a creature calls or an orb sounds as it disappears. A scrape
+  has energy without an onset. Record an arrival from a scrape or a scrape that persists
+  after the stop against tron-grid-lite or
   master-control.
-- **Silence that is not yours.** The status line going magenta ("the Grid has been silent")
-  while the world's window keeps moving: a tick the host missed, on the record as a refusal in
-  Master Control's log.
+- **Silence that is not yours.** If the status line says "the Grid has been silent" while
+  the world's window keeps moving, note the last tick the panel saw. Check the host and Master
+  Control's log before attributing the gap to a late intent. The panel counts polls without
+  a new snapshot, so that warning alone cannot tell you whether an intent was refused.
 - **The window versus the Disk.** Anything the window drew that a later `--replay` of the Disk
   draws differently.
 

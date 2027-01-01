@@ -18,7 +18,9 @@ python tools/check_deploy.py build/windows-msvc-deploy/programs
 ```
 
 Then copy `build/windows-msvc-deploy/programs/*` into the Grid's `programs/` directory. Without
-Qt at all: `cmake --preset windows-msvc -DRC_WORM_PANEL=OFF` builds the worm with no panel.
+Qt, run `cmake --preset windows-msvc -DRC_WORM_PANEL=OFF` before the workflow. That choice
+stays in the build directory. The [first life script](#the-first-life) needs a fresh deployment
+with the panel on.
 
 ---
 
@@ -120,6 +122,10 @@ directory or the build tree. Copy `build/windows-msvc-deploy/programs/*` into th
 search path, so **no Qt needs to be on the `PATH`**. `TronGridLite --list-programs` then says
 `rc_worm - USABLE`.
 
+Look for a line containing `rc_worm - USABLE`. The Grid also lists the runtime DLLs in the
+same directory. A MinGW runtime file with `+` in its name can be refused as a Program name
+even when the worm loads. The deployment check above tests whether the worm has its libraries.
+
 ## Linux (Ubuntu / Debian)
 
 The distribution's Qt 6 (6.4 on Ubuntu 24.04) is older than the 6.11 the panel is written
@@ -134,7 +140,7 @@ sudo apt install -y build-essential clang cmake ninja-build git python3 pipx \
 pipx run --spec "git+https://github.com/miurahr/aqtinstall.git@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b" aqt install-qt --base https://download.qt.io/ --outputdir ~/Qt linux desktop 6.11.2 linux_gcc_64
 git clone https://github.com/ai-quokka-wannabe/rc-worm.git
 cd rc-worm
-cmake --preset linux-gcc -DCMAKE_PREFIX_PATH=~/Qt/6.11.2/gcc_64
+cmake --preset linux-gcc -DCMAKE_PREFIX_PATH="$HOME/Qt/6.11.2/gcc_64"
 cmake --build --preset linux-gcc-release
 ctest --preset linux-gcc-release
 ```
@@ -143,7 +149,19 @@ Without a display, run the tests under `xvfb-run -a ctest --preset linux-gcc-rel
 does; without Qt at all, configure with `-DRC_WORM_PANEL=OFF` and skip the kit. The installed
 library carries `$ORIGIN` as its RPATH, so a Qt placed beside it is found first and the kit's
 `lib` otherwise (put it on `LD_LIBRARY_PATH` for the Grid's process, or copy the kit's libraries
-beside the worm).
+beside the worm). To install from the build above, set `GRID_DIR` to the directory that holds
+`TronGridLite`, then run these commands from the rc-worm checkout.
+
+```bash
+cmake --install build/linux-gcc --config Release --prefix "${GRID_DIR:?set GRID_DIR first}"
+export LD_LIBRARY_PATH="$HOME/Qt/6.11.2/gcc_64/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+"$GRID_DIR/TronGridLite" --list-programs
+```
+
+Look for `rc_worm` marked `USABLE`. Start the host from the same shell so it can find Qt.
+For a build without the panel, omit the `export` line. To restore the panel later, install the
+kit above and run `cmake --preset linux-gcc -DRC_WORM_PANEL=ON -DCMAKE_PREFIX_PATH="$HOME/Qt/6.11.2/gcc_64"`
+before the build, test and install steps. The deployment checker below reads Windows DLLs only.
 
 ---
 
@@ -183,6 +201,12 @@ Program built against the wrong ABI.
 
 ## The first life
 
+The script needs a Windows build with the panel. A deployment without Qt can pass the import
+check and still have no `platforms\qwindows.dll`. To switch back, install the matching Qt kit,
+run `cmake --preset windows-msvc -DRC_WORM_PANEL=ON` and rebuild with
+`cmake --workflow --preset windows-msvc`. Repeat [Step 4](#step-4---deploy), including the
+install, check and copy of the entire `programs/` directory, before starting the script.
+
 With the world and the Grid built (see RUNNING_THE_GRID.md), `tools/first_life.ps1` starts
 Master Control recording to a Disk and a log, the Grid's window, and the Grid hosting the worm
 with its panel, waits for Master Control to end (Ctrl+C in its window) and runs Clu on what was
@@ -210,8 +234,10 @@ without the panel: `-DRC_WORM_PANEL=OFF`.
 
 A Qt without a platform plugin - or, on Linux, without a display - aborts the process, so the
 panel refuses to start rather than let that happen. On Windows, deploy with `cmake --install`
-and copy the whole `programs/` directory, plugins included; `check_deploy.py` tells you what is
-missing. On Linux, set `DISPLAY` (or run under `xvfb-run`) and make the kit's `lib` findable.
+and copy the whole `programs/` directory, plugins included. Check that the `platforms/` folder
+beside `rc_worm.dll` contains `qwindows.dll`. Run `check_deploy.py` to find missing imports.
+It checks only the plugins it finds, so a closed set can still lack the platform plugin.
+On Linux, set `DISPLAY` (or run under `xvfb-run`) and make the kit's `lib` findable.
 
 ### `windeployqt` is not found at install time
 
