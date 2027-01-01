@@ -128,7 +128,8 @@ the joints and contacts in place of speed over the ground.*
 
 **The panel.** The User is the brain: a Qt Widgets window on the Program's own thread shows
 what the worm senses - eyes where they look, ears as histograms with the latest arrivals
-marked, the feel of the floor from above, the two amphids' smell as bars and a count of the
+marked, contacts from head to tail with the world normals listed separately,
+the two amphids' smell as bars and a count of the
 bites reported on delivered ticks - and takes forward, turn and voice from keys
 or sliders scaled to the body's bounds. The tick never waits for it: a vanilla-C++20 mailbox of
 plain structs sits between them. Switch windows and the sliders take over from the keys. Close

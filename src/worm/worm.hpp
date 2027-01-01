@@ -30,8 +30,8 @@
 
     Etape 4: the User is the brain. On each delivered tick the worm publishes its senses and answers with
     the newest intent the panel offered, which its gait turns into the angle each servo is asked
-    to hold; a tick that finds no new intent repeats the last one for PANEL_REPEAT_TICKS and then
-    brakes - the panel's silence, like the network's, is a repeat and then a brake. A braked worm
+    to hold. A silent panel gets PANEL_REPEAT_TICKS callbacks of repeated motion without the
+    voice. The next callback asks for a brake. A braked worm
     relaxes its wave and comes to rest as the floor lets it; a worm nobody steers stands.
 */
 namespace WormLib
@@ -40,7 +40,7 @@ namespace WormLib
     //! How a tick's answer came to be - the record a test (or a log) is owed.
     enum class Applied : std::uint8_t {
         Fresh, //!< The newest intent the panel offered, taken this tick.
-        Repeated, //!< No new intent; the last one re-applied within PANEL_REPEAT_TICKS.
+        Repeated, //!< No new intent. The last motion is repeated without the call.
         Braked, //!< Silence past the budget, or nothing ever offered: a zero word, and the wave relaxes.
     };
 

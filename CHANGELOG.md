@@ -265,6 +265,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Keep the tail on the contact plan.** A fixed scale could put a contact on the last
+  segment outside the panel. The plan now fits the whole set around the head. The worm
+  knows no world heading, so the panel lists normals in world axes separately from the
+  body plan and leaves room for the fourth contact above the chain.
+
 - **A first life ends with Clu's verdict.** The launcher used to announce a normal stop
   even after Master Control failed, and a failed replay could still look like success.
   It now checks both exits, skips replay after a failed world and names the directory to keep.

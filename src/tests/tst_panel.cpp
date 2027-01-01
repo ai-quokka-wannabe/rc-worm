@@ -484,6 +484,142 @@ private slots:
         QVERIFY(ear.grab().toImage() != never);
     }
 
+    void the_feel_fits_a_tail_and_a_bent_chain_into_the_plan()
+    {
+        PanelLib::FeelView feel{firstBody()};
+        feel.resize(feel.minimumSize());
+        WormLib::SensesSnapshot senses{aTick(32u)};
+        const int centre_x{feel.width() - 68};
+        constexpr int CENTRE_Y{86};
+        const auto green{[](const QRgb pixel) {
+            return (qAbs(qRed(pixel) - 74) < 40) && (qAbs(qGreen(pixel) - 222) < 40) && (qAbs(qBlue(pixel) - 128) < 40);
+        }};
+        const auto marker{[&](const QImage& image, const int dx, const int dy) {
+            const double ratio{image.devicePixelRatio()};
+            return green(image.pixel(qRound((centre_x + dx) * ratio), qRound((CENTRE_Y + dy) * ratio)));
+        }};
+
+        // The last segment alone sets the scale. A nearer point halfway to the right
+        // must use that same scale, even though no contact reaches as far along X.
+        senses.contacts[0].position[0] = 0.0f;
+        senses.contacts[0].position[2] = 3.92f;
+        feel.showSenses(senses);
+        const QImage tail{feel.grab().toImage()};
+        QVERIFY(marker(tail, 0, 54));
+        QVERIFY(!marker(tail, 0, -54));
+        senses.contact_count = 2u;
+        senses.contacts[1] = senses.contacts[0];
+        senses.contacts[1].position[0] = 1.96f;
+        senses.contacts[1].position[2] = 0.0f;
+        feel.showSenses(senses);
+        const QImage bent{feel.grab().toImage()};
+        QVERIFY(marker(bent, 0, 54));
+        QVERIFY(marker(bent, 27, 0));
+        QVERIFY(!marker(bent, 54, 0));
+
+        // Now X sets the scale. Both points lie on the negative side of their axes.
+        senses.contacts[0].position[2] = -1.4f;
+        senses.contacts[1].position[0] = -2.8f;
+        feel.showSenses(senses);
+        const QImage turned{feel.grab().toImage()};
+        QVERIFY(marker(turned, 0, -27));
+        QVERIFY(marker(turned, -54, 0));
+
+        // Place a marker at each extreme and scan every physical pixel outside the plan.
+        senses.contact_count = 4u;
+        senses.contacts[0].position[2] = 3.92f;
+        senses.contacts[1].position[0] = -3.92f;
+        senses.contacts[2] = senses.contacts[1];
+        senses.contacts[2].position[0] = 3.92f;
+        senses.contacts[3] = senses.contacts[0];
+        senses.contacts[3].position[2] = -3.92f;
+        feel.showSenses(senses);
+        const QImage image{feel.grab().toImage()};
+        QVERIFY(marker(image, 0, 54));
+        QVERIFY(marker(image, 0, -54));
+        QVERIFY(marker(image, 54, 0));
+        QVERIFY(marker(image, -54, 0));
+        const double ratio{image.devicePixelRatio()};
+        const int left{qRound((centre_x - 60) * ratio)};
+        const int right{qRound((centre_x + 60) * ratio)};
+        const int top{qRound((CENTRE_Y - 60) * ratio)};
+        const int bottom{qRound((CENTRE_Y + 60) * ratio)};
+        const int end{qRound(160 * ratio)};
+        for (int y{0}; y < end; ++y) {
+            for (int x{0}; x < image.width(); ++x) {
+                if ((x < left) || (x >= right) || (y < top) || (y >= bottom)) {
+                    QVERIFY2(!green(image.pixel(x, y)), qPrintable(QStringLiteral("contact outside the plan at %1, %2").arg(x).arg(y)));
+                }
+            }
+        }
+    }
+
+    void the_fourth_contact_is_painted_above_the_chain()
+    {
+        PanelLib::FeelView feel{firstBody()};
+        feel.resize(feel.minimumSize());
+        QFont font{feel.font()};
+        font.setPixelSize(14);
+        feel.setFont(font);
+        WormLib::SensesSnapshot senses{aTick(32u)};
+        senses.contacts[1] = senses.contacts[0];
+        senses.contacts[1].position[0] = -0.1f;
+        senses.contacts[2] = senses.contacts[0];
+        senses.contacts[2].position[2] = 0.2f;
+        senses.contact_count = 3u;
+        feel.showSenses(senses);
+        const QImage three{feel.grab().toImage()};
+        senses.contacts[3] = senses.contacts[0];
+        senses.contact_count = 4u;
+        feel.showSenses(senses);
+        const QImage four{feel.grab().toImage()};
+        // The final point covers the first. Only the new row can put ink around
+        // baseline 169, below the third baseline at 154 and above the chain.
+        const double ratio{three.devicePixelRatio()};
+        const int top{qRound(156 * ratio)};
+        const QRect band{0, top, three.width(), qRound(174 * ratio) - top};
+        QVERIFY2(three.copy(band) != four.copy(band), "the fourth contact row is missing");
+    }
+
+    void world_normals_change_the_readout_without_rotating_the_body_plan()
+    {
+        PanelLib::FeelView feel{firstBody()};
+        feel.resize(feel.minimumSize());
+        WormLib::SensesSnapshot senses{aTick(32u)};
+        senses.contact_count = 4u;
+        senses.contacts[1] = senses.contacts[0];
+        senses.contacts[1].position[0] = -0.1f;
+        senses.contacts[2] = senses.contacts[0];
+        senses.contacts[2].position[2] = 0.2f;
+        senses.contacts[3] = senses.contacts[0];
+        senses.contacts[3].normal[1] = 0.0f;
+        senses.contacts[3].normal[0] = 1.0f;
+        feel.showSenses(senses);
+        const QImage right{feel.grab().toImage()};
+        const QString first{feel.toolTip()};
+        senses.contacts[3].normal[0] = 0.0f;
+        senses.contacts[3].normal[2] = -1.0f;
+        feel.showSenses(senses);
+        const QImage forward{feel.grab().toImage()};
+        const double ratio{right.devicePixelRatio()};
+        const QRect plan{qRound((feel.width() - 128) * ratio), qRound(26 * ratio), qRound(120 * ratio), qRound(120 * ratio)};
+        QCOMPARE(right.copy(plan), forward.copy(plan));
+        // The offscreen platform may have only a box for every glyph. Check the exact
+        // readout shared by the painted rows and the tooltip, including the fourth contact.
+        QCOMPARE(first.count(QLatin1Char{'\n'}), 4);
+        QVERIFY(first.startsWith(QStringLiteral("Contacts at tick 32\n")));
+        QVERIFY(first.section(QLatin1Char{'\n'}, 4).startsWith(QStringLiteral("world N xyz (1.00, 0.00, 0.00)")));
+        QVERIFY(feel.toolTip().section(QLatin1Char{'\n'}, 4).startsWith(QStringLiteral("world N xyz (0.00, 0.00, -1.00)")));
+        senses.tick = 33u;
+        senses.contact_count = 0u;
+        feel.showSenses(senses);
+        QVERIFY(feel.toolTip().isEmpty());
+        senses.tick = 34u;
+        senses.contact_count = 1u;
+        feel.showSenses(senses);
+        QVERIFY(feel.toolTip().startsWith(QStringLiteral("Contacts at tick 34\n")));
+    }
+
     void a_lost_contact_warning_stays_clear_of_the_plan()
     {
         PanelLib::FeelView feel{firstBody()};

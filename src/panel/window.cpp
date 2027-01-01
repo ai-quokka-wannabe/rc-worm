@@ -15,6 +15,7 @@
 
 #include "window.hpp"
 
+#include <QtCore/QStringList>
 #include <QtCore/QTimer>
 #include <QtGui/QCloseEvent>
 #include <QtGui/QColor>
@@ -51,7 +52,7 @@ namespace PanelLib
         const QColor GREEN{74, 222, 128};
         const QColor MAGENTA{232, 121, 249};
 
-        //! Linear radiance to a display level: the same shape the Grid's own tone map has, no clamp before.
+        //! The panel compresses linear radiance with an exponential curve.
         float tone(const float linear) noexcept
         {
             if (!(linear > 0.0f)) {
@@ -73,6 +74,17 @@ namespace PanelLib
         float length3(const float (&v)[3]) noexcept
         {
             return std::sqrt((v[0] * v[0]) + (v[1] * v[1]) + (v[2] * v[2]));
+        }
+
+        //! The normal is in world axes. The worm has no heading to turn it into a direction on the head's plan.
+        QString contactText(const TglContact& contact)
+        {
+            return QStringLiteral("world N xyz %1  at %2  impulse %3 Ns  depth %4  slip %5")
+                .arg(vec3(contact.normal))
+                .arg(vec3(contact.position))
+                .arg(length3(contact.impulse), 0, 'f', 3)
+                .arg(contact.depth, 0, 'f', 3)
+                .arg(length3(contact.slip), 0, 'f', 2);
         }
 
         //! The slider's integer as a fraction of the body's bound, in [-1, 1] or [0, 1].
@@ -223,9 +235,8 @@ namespace PanelLib
         painter.setPen(QPen{DIM, 1.0});
         painter.drawRect(grid);
 
-        // The arrivals: onset as a column, radial velocity as a colour - approaching cyan, receding
-        // orange. This tick's at full strength; the last ones for a second after, dimmed, because
-        // an arrival is one tick's event and a human reads slower than the Grid ticks.
+        // Cyan for approaching, orange for a steady or increasing distance. New arrivals
+        // replace the dimmed columns in this ear, which otherwise last up to 32 world ticks.
         const bool remembered{(m_last_arrival_count > 0u) && (m_tick >= m_last_arrival_tick) && (m_tick - m_last_arrival_tick < 32u)};
         const bool fresh{m_view.arrival_count > 0u};
         const TglArrival* const shown{fresh ? m_view.arrivals : m_last_arrivals};
@@ -299,6 +310,16 @@ namespace PanelLib
     {
         m_senses = senses;
         m_have_senses = true;
+        // A narrow window elides the rows. Keep every reading available in the tooltip.
+        QStringList contacts;
+        for (std::uint32_t index{0u}; index < senses.contact_count; ++index) {
+            contacts.append(contactText(senses.contacts[index]));
+        }
+        // A tooltip already on screen can outlive the snapshot that opened it.
+        if (!contacts.isEmpty()) {
+            contacts.prepend(QStringLiteral("Contacts at tick %1").arg(senses.tick));
+        }
+        setToolTip(contacts.join(QLatin1Char{'\n'}));
         update();
     }
 
@@ -319,7 +340,9 @@ namespace PanelLib
         // as the body's own servos report - the encoder's reading, what each joint did rather
         // than what the gait asked, the one place the panel shows the body it feels. An
         // icosahedron's visible outline is its neon, so the silhouettes wear the worm's green.
-        const QRectF strip{8.0, height() - 92.0, width() - 16.0, 84.0};
+        // Leave the worm's fourth contact row above the chain even at the minimum height.
+        const double strip_height{std::min(84.0, height() - 192.0)};
+        const QRectF strip{8.0, height() - strip_height - 8.0, width() - 16.0, strip_height};
         const double spacing{m_segment_spacing};
         const double radius_m{m_segment_radius};
         const double stub{std::max(0.0, (spacing - (2.0 * radius_m)) / 2.0)};
@@ -409,6 +432,8 @@ namespace PanelLib
         // The body from above sits top right; a text row that shares its height stops at its
         // edge rather than writing straight through it (the owner's report, 2026-08-28).
         const QRectF plan{width() - 128.0, 26.0, 120.0, 120.0};
+        painter.setPen(DIM);
+        painter.drawText(QRectF{plan.left(), 2.0, plan.width(), 22.0}, Qt::AlignCenter, QStringLiteral("body X, Z"));
         const auto write{[this, &painter, &plan, line](const double at_y, const QString& text) {
             const bool beside_plan{at_y > (plan.top() - 4.0) && (at_y - line) < plan.bottom()};
             const int room{static_cast<int>((beside_plan ? plan.left() : width()) - 8.0 - 8.0)};
@@ -462,24 +487,28 @@ namespace PanelLib
         y += line;
         painter.setPen(QPen{DIM, 1.0});
         painter.drawRect(plan);
-        painter.drawEllipse(plan.center(), 30.0, 30.0);
-        const double scale{30.0 / 0.3};
+        // Every contact is relative to the head, even one on the last segment. Keep a
+        // common scale for both axes and six pixels clear for the markers at the edge.
+        constexpr double MARGIN{6.0};
+        constexpr double PIXELS_PER_METRE{100.0};
+        const double radius{(plan.width() / 2.0) - MARGIN};
+        double reach{std::max(static_cast<double>(m_segment_radius), radius / PIXELS_PER_METRE)};
+        for (std::uint32_t index{0u}; index < s.contact_count; ++index) {
+            const TglContact& contact{s.contacts[index]};
+            reach = std::max({reach, std::abs(static_cast<double>(contact.position[0])), std::abs(static_cast<double>(contact.position[2]))});
+        }
+        const double scale{radius / reach};
+        const double head{m_segment_radius * scale};
+        painter.drawEllipse(plan.center(), head, head);
         for (std::uint32_t index{0u}; index < s.contact_count; ++index) {
             const TglContact& c{s.contacts[index]};
             const QPointF at{plan.center().x() + (c.position[0] * scale), plan.center().y() + (c.position[2] * scale)};
             painter.setPen(QPen{GREEN, 1.5});
             painter.setBrush(GREEN);
             painter.drawEllipse(at, 3.0, 3.0);
-            painter.drawLine(at, QPointF{at.x() + (c.normal[0] * 14.0), at.y() + (c.normal[2] * 14.0)});
             painter.setPen(DIM);
-            const QString row{QStringLiteral("at %1  impulse %2 Ns  normal %3  depth %4  slip %5")
-                    .arg(vec3(c.position))
-                    .arg(length3(c.impulse), 0, 'f', 3)
-                    .arg(vec3(c.normal))
-                    .arg(c.depth, 0, 'f', 3)
-                    .arg(length3(c.slip), 0, 'f', 2)};
             if (y < rows_end) {
-                write(y, row);
+                write(y, contactText(c));
                 y += line;
             }
         }
