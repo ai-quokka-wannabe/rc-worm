@@ -108,7 +108,7 @@ Drawn from the seam's structs at the Qt side's edge, nothing more than the worm 
 
 - **Eyes**: each eye's samples on an equirectangular map of the body frame (forward at the
   centre, up at the top), a disc per sample where it looks, sized by its acceptance angle,
-  filled with its value through the same tone curve the Grid's window uses (one channel grey,
+  filled with its value through the panel's exponential curve (one channel grey,
   three as they come). The first body's two eyes of one sample each are two discs.
 - **Ears**: the band-by-bin histogram each ear is, bands as rows with their edges in kHz, bins as
   columns. Each arrival marks its onset in cyan if the source is approaching and orange
@@ -123,11 +123,14 @@ Drawn from the seam's structs at the Qt side's edge, nothing more than the worm 
   spacings behind it. The scrape and the steady hum carry energy without an onset to
   range from. Watch for the extra energy as the spikes drag. An arrival column can mark
   a creature's call or the sound of an orb disappearing.
-- **Feel**: the contacts where they happened on the body from above, each with its normal, and
-  the numbers - impulse, depth, slip - beside; the specific force, the
-  angular velocity, the irradiance. No speed over the ground: no animal feels one, so since Program
+- **Feel.** Each green point marks a contact relative to the head, with X to the right and Z
+  down the plan. The circle marks the head. The plan scales to include the furthest contact.
+  The normal (`world N xyz`) is a separate reading in world X, Y, Z order. The worm has no
+  heading with which to turn it into an arrow on that plan. The rows also give the impulse,
+  depth, slip, specific force, angular velocity and irradiance. No speed over the ground: no animal feels one, so since Program
   ABI 12 the worm does not either, and the User reads its motion as the worm does. A text row that shares its height with the plan box stops
-  at the box's edge with an ellipsis rather than writing through it. A `joints` row gives every
+  at the box's edge with an ellipsis. Hover over the feel for the full contact rows.
+  A `joints` row gives every
   servo's own reading in radians - what each joint holds, not what the gait asked, which is
   the readback the gait has (Etape 8 movement 4: `TglSenses::joint_angles`, reported by the
   world's letter) - and beneath it a `loads` row, the torque each servo holds that angle with

@@ -80,8 +80,8 @@ namespace PanelLib
     private:
         WormLib::EarStation m_station;
         WormLib::EarSnapshot m_view{};
-        //! An arrival is one tick's event, gone before an eye can see it: the last ones are kept
-        //! and drawn dimmed for a second, with the tick they came in.
+        //! A new set of arrivals replaces the last. The columns dim after one tick and
+        //! disappear at 32 ticks. The label keeps the tick until the next set arrives.
         TglArrival m_last_arrivals[TGL_EAR_ARRIVALS_MAX]{};
         std::uint32_t m_last_arrival_count{0u};
         std::uint64_t m_last_arrival_tick{0u};
