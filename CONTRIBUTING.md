@@ -120,7 +120,7 @@ cmake --preset windows-mingw
 cmake --build build/windows-mingw --config Debug
 
 # Linux - linux-gcc or linux-clang
-cmake --preset linux-gcc
+cmake --preset linux-gcc -DCMAKE_PREFIX_PATH="$HOME/Qt/6.11.2/gcc_64"
 cmake --build build/linux-gcc --config Debug
 ```
 

@@ -53,9 +53,9 @@ namespace WormLib
         body.segment_spacing = SEGMENT_SPACING;
         body.segment_radius = BODY_CIRCUMRADIUS;
 
-        body.eye_count = std::min(desc.eye_count, SEAM_EYES_MAX);
+        body.eye_count = (desc.eyes == nullptr) ? 0u : std::min(desc.eye_count, SEAM_EYES_MAX);
         body.eyes_dropped = desc.eye_count - body.eye_count;
-        for (std::uint32_t index{0u}; (index < body.eye_count) && (desc.eyes != nullptr); ++index) {
+        for (std::uint32_t index{0u}; index < body.eye_count; ++index) {
             const TglEyeDesc& from{desc.eyes[index]};
             EyeStation& to{body.eyes[index]};
             copy3(to.position, from.position);
@@ -71,9 +71,9 @@ namespace WormLib
             }
         }
 
-        body.ear_count = std::min(desc.ear_count, SEAM_EARS_MAX);
+        body.ear_count = (desc.ears == nullptr) ? 0u : std::min(desc.ear_count, SEAM_EARS_MAX);
         body.ears_dropped = desc.ear_count - body.ear_count;
-        for (std::uint32_t index{0u}; (index < body.ear_count) && (desc.ears != nullptr); ++index) {
+        for (std::uint32_t index{0u}; index < body.ear_count; ++index) {
             const TglEarDesc& from{desc.ears[index]};
             EarStation& to{body.ears[index]};
             copy3(to.position, from.position);
@@ -113,33 +113,26 @@ namespace WormLib
             }
         }
 
-        out.eye_count = std::min(senses.eye_count, SEAM_EYES_MAX);
+        out.eye_count = (senses.eyes == nullptr) ? 0u : std::min(senses.eye_count, SEAM_EYES_MAX);
         out.eyes_dropped = senses.eye_count - out.eye_count;
         for (std::uint32_t index{0u}; index < out.eye_count; ++index) {
             EyeSnapshot& to{out.eyes[index]};
-            if (senses.eyes == nullptr) {
-                to = EyeSnapshot{};
-                continue;
-            }
             const TglEyeView& from{senses.eyes[index]};
             to.channels = std::min(from.channels, SEAM_EYE_CHANNELS_MAX);
             // A sample is copied whole or not at all: channels beyond the cap drop the sample, and
             // so does a view with no array behind its count - counted, never last tick's values.
-            to.sample_count = ((from.channels > SEAM_EYE_CHANNELS_MAX) || (from.samples == nullptr)) ? 0u : std::min(from.sample_count, SEAM_EYE_SAMPLES_MAX);
+            const bool missing{(from.channels == 0u) || (from.channels > SEAM_EYE_CHANNELS_MAX) || (from.samples == nullptr)};
+            to.sample_count = missing ? 0u : std::min(from.sample_count, SEAM_EYE_SAMPLES_MAX);
             to.samples_dropped = from.sample_count - to.sample_count;
             if (to.sample_count > 0u) {
                 std::memcpy(to.samples, from.samples, sizeof(float) * to.sample_count * to.channels);
             }
         }
 
-        out.ear_count = std::min(senses.ear_count, SEAM_EARS_MAX);
+        out.ear_count = (senses.ears == nullptr) ? 0u : std::min(senses.ear_count, SEAM_EARS_MAX);
         out.ears_dropped = senses.ear_count - out.ear_count;
         for (std::uint32_t index{0u}; index < out.ear_count; ++index) {
             EarSnapshot& to{out.ears[index]};
-            if (senses.ears == nullptr) {
-                to = EarSnapshot{};
-                continue;
-            }
             const TglEarView& from{senses.ears[index]};
             // An ear with no energy array behind its counts drops every band, and one with no
             // arrivals array has none: counted as nothing, never left holding last tick's.
@@ -152,6 +145,7 @@ namespace WormLib
                 std::memcpy(&to.energy[band * SEAM_EAR_BINS_MAX], &from.energy[band * from.bin_count], sizeof(float) * to.bin_count);
             }
             to.arrival_count = (from.arrivals == nullptr) ? 0u : std::min(from.arrival_count, TGL_EAR_ARRIVALS_MAX);
+            to.arrivals_dropped = from.arrival_count - to.arrival_count;
             if (to.arrival_count > 0u) {
                 std::memcpy(to.arrivals, from.arrivals, sizeof(TglArrival) * to.arrival_count);
             }

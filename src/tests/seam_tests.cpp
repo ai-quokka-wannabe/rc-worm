@@ -211,6 +211,108 @@ TEST_CASE(a_body_and_a_tick_are_copied_whole_and_nothing_that_did_not_fit_goes_u
     TEST_CHECK_EQUAL(snapshot.contacts_dropped, 40u - WormLib::SEAM_CONTACTS_MAX);
 }
 
+TEST_CASE(the_worm_publishes_all_its_senses_together_on_the_latest_delivered_tick)
+{
+    FirstBody first;
+    first.desc.max_joint_angle = 0.9f;
+    first.desc.max_joint_torque = 5.0f;
+    first.desc.irradiance_sample_count = 64u;
+    WormLib::Worm worm{first.desc, 0.03125f};
+    TEST_CHECK_EQUAL(worm.body().segment_count, 8u);
+
+    // The host skips tick 8. The panel misses tick 7 and takes its first snapshot after tick 9.
+    FirstSenses early{7u};
+    early.head_sample[0] = 0.1f;
+    early.tail_sample[0] = 0.2f;
+    early.energy_a.fill(0.0f);
+    early.energy_b.fill(0.0f);
+    for (TglEarView& ear : early.ears) {
+        ear.arrivals = nullptr;
+        ear.arrival_count = 0u;
+    }
+    for (auto& amphid : early.senses.odour) {
+        for (float& reading : amphid) {
+            reading = 0.0f;
+        }
+    }
+    early.senses.irradiance = 0.0f;
+    early.senses.intake = 0.0f;
+    early.senses.contact_count = 0u;
+    early.senses.contacts = nullptr;
+    TglActions actions{};
+    worm.tick(early.senses, actions);
+
+    FirstSenses latest{9u};
+    latest.senses.intake = 1.0f / 256.0f;
+    for (std::size_t axis{0u}; axis < 3u; ++axis) {
+        latest.senses.specific_force[axis] = static_cast<float>(axis + 1u);
+        latest.senses.angular_velocity[axis] = -static_cast<float>(axis + 4u);
+    }
+    for (std::size_t joint{0u}; joint < (WormLib::BODY_SEGMENTS - 1u); ++joint) {
+        latest.senses.joint_angles[joint] = static_cast<float>(joint + 1u) / 8.0f;
+        latest.senses.joint_torques[joint] = -static_cast<float>(joint + 1u) / 2.0f;
+    }
+    latest.senses.odour[0][0] = 0.875f;
+    actions = TglActions{};
+    worm.tick(latest.senses, actions);
+    latest.head_sample[0] = 0.0f;
+    latest.tail_sample[0] = 0.0f;
+    latest.energy_a.fill(0.0f);
+    latest.energy_b.fill(0.0f);
+    latest.arrivals.fill(TglArrival{});
+    latest.contacts[1].slip[0] = 0.0f;
+
+    WormLib::SensesSnapshot seen{};
+    std::uint64_t generation{0u};
+    TEST_CHECK(worm.mailbox().takeSenses(seen, generation));
+    TEST_CHECK_EQUAL(generation, 2u);
+    TEST_CHECK_EQUAL(seen.tick, 9u);
+    TEST_CHECK_EQUAL(seen.dt_seconds, 0.03125f);
+    TEST_CHECK_EQUAL(seen.eye_count, 2u);
+    TEST_CHECK_EQUAL(seen.ear_count, 2u);
+    for (std::size_t index{0u}; index < 2u; ++index) {
+        TEST_CHECK_EQUAL(seen.eyes[index].sample_count, 1u);
+        TEST_CHECK_EQUAL(seen.eyes[index].channels, 1u);
+        TEST_CHECK_EQUAL(seen.ears[index].band_count, 4u);
+        TEST_CHECK_EQUAL(seen.ears[index].bin_count, 64u);
+    }
+    TEST_CHECK_EQUAL(seen.eyes[0].samples[0], 0.75f);
+    TEST_CHECK_EQUAL(seen.eyes[1].samples[0], 0.25f);
+    TEST_CHECK_EQUAL(seen.ears[0].energy[WormLib::SEAM_EAR_BINS_MAX + 7u], 0.5f);
+    TEST_CHECK_EQUAL(seen.ears[1].energy[(3u * WormLib::SEAM_EAR_BINS_MAX) + 63u], 2.0f);
+    TEST_CHECK_EQUAL(seen.ears[0].arrival_count, 1u);
+    TEST_CHECK_EQUAL(seen.ears[0].arrivals[0].onset_seconds, 0.007f);
+    TEST_CHECK_EQUAL(seen.ears[0].arrivals[0].radial_velocity, -0.3f);
+    TEST_CHECK_EQUAL(seen.ears[0].arrivals[0].energy[1], 0.5f);
+    TEST_CHECK_EQUAL(seen.ears[1].arrival_count, 2u);
+    TEST_CHECK_EQUAL(seen.ears[1].arrivals[0].onset_seconds, 0.007f);
+    TEST_CHECK_EQUAL(seen.ears[1].arrivals[0].radial_velocity, -0.3f);
+    TEST_CHECK_EQUAL(seen.ears[1].arrivals[0].energy[1], 0.5f);
+    TEST_CHECK_EQUAL(seen.ears[1].arrivals[1].onset_seconds, 0.063f);
+    TEST_CHECK_EQUAL(seen.ears[1].arrivals[1].radial_velocity, 0.1f);
+    TEST_CHECK_EQUAL(seen.ears[1].arrivals[1].energy[3], 2.0f);
+    TEST_CHECK_EQUAL(seen.irradiance, 0.125f);
+    TEST_CHECK_EQUAL(seen.contact_count, 2u);
+    TEST_CHECK_EQUAL(seen.contacts[1].slip[0], 0.2f);
+    for (std::size_t axis{0u}; axis < 3u; ++axis) {
+        TEST_CHECK_EQUAL(seen.specific_force[axis], latest.senses.specific_force[axis]);
+        TEST_CHECK_EQUAL(seen.angular_velocity[axis], latest.senses.angular_velocity[axis]);
+    }
+    for (std::size_t joint{0u}; joint < (WormLib::BODY_SEGMENTS - 1u); ++joint) {
+        TEST_CHECK_EQUAL(seen.joint_angles[joint], latest.senses.joint_angles[joint]);
+        TEST_CHECK_EQUAL(seen.joint_torques[joint], latest.senses.joint_torques[joint]);
+    }
+    TEST_CHECK_EQUAL(seen.intake, 1.0f / 256.0f);
+    TEST_CHECK_EQUAL(seen.pumps, 1u);
+    TEST_CHECK_EQUAL(seen.last_pump_tick, 9u);
+    for (std::size_t amphid{0u}; amphid < TGL_AMPHIDS; ++amphid) {
+        for (std::size_t receptor{0u}; receptor < TGL_ODOUR_RECEPTORS; ++receptor) {
+            TEST_CHECK_EQUAL(seen.odour[amphid][receptor], latest.senses.odour[amphid][receptor]);
+        }
+    }
+    TEST_CHECK(!worm.mailbox().takeSenses(seen, generation));
+}
+
 TEST_CASE(a_view_with_no_array_behind_its_count_is_counted_as_dropped_never_left_stale)
 {
     // The worm keeps one snapshot for its whole life, so a view the Grid sent with a count and
@@ -235,8 +337,62 @@ TEST_CASE(a_view_with_no_array_behind_its_count_is_counted_as_dropped_never_left
     TEST_CHECK_EQUAL(snapshot.ears[1].band_count, 0u);
     TEST_CHECK_EQUAL(snapshot.ears[1].bands_dropped, 4u);
     TEST_CHECK_EQUAL(snapshot.ears[1].arrival_count, 0u);
+    TEST_CHECK_EQUAL(snapshot.ears[1].arrivals_dropped, 2u);
     TEST_CHECK_EQUAL(snapshot.ears[0].band_count, 4u);
     TEST_CHECK_EQUAL(snapshot.ears[0].arrival_count, 1u);
+}
+
+TEST_CASE(an_ear_counts_arrivals_beyond_its_capacity_and_clears_the_loss_on_recovery)
+{
+    FirstSenses tick{1u};
+    WormLib::SensesSnapshot snapshot{};
+    std::array<TglArrival, TGL_EAR_ARRIVALS_MAX + 1u> arrivals{};
+    tick.ears[1].arrivals = arrivals.data();
+    tick.ears[1].arrival_count = TGL_EAR_ARRIVALS_MAX + 1u;
+    WormLib::snapshotSenses(tick.senses, snapshot);
+    TEST_CHECK_EQUAL(snapshot.ears[1].arrival_count, TGL_EAR_ARRIVALS_MAX);
+    TEST_CHECK_EQUAL(snapshot.ears[1].arrivals_dropped, 1u);
+    tick.ears[1].arrival_count = 1u;
+    WormLib::snapshotSenses(tick.senses, snapshot);
+    TEST_CHECK_EQUAL(snapshot.ears[1].arrivals_dropped, 0u);
+}
+
+TEST_CASE(missing_stations_are_counted_as_dropped_at_rez)
+{
+    FirstBody first;
+    first.desc.eyes = nullptr;
+    first.desc.ears = nullptr;
+    const WormLib::BodySnapshot body{WormLib::snapshotBody(first.desc, 0.03125f)};
+    TEST_CHECK_EQUAL(body.eye_count, 0u);
+    TEST_CHECK_EQUAL(body.eyes_dropped, 2u);
+    TEST_CHECK_EQUAL(body.ear_count, 0u);
+    TEST_CHECK_EQUAL(body.ears_dropped, 2u);
+}
+
+TEST_CASE(a_sample_with_no_channels_cannot_show_last_ticks_value)
+{
+    FirstSenses tick{1u};
+    WormLib::SensesSnapshot snapshot{};
+    WormLib::snapshotSenses(tick.senses, snapshot);
+    TEST_CHECK_EQUAL(snapshot.eyes[0].sample_count, 1u);
+    tick.eyes[0].channels = 0u;
+    WormLib::snapshotSenses(tick.senses, snapshot);
+    TEST_CHECK_EQUAL(snapshot.eyes[0].sample_count, 0u);
+    TEST_CHECK_EQUAL(snapshot.eyes[0].samples_dropped, 1u);
+}
+
+TEST_CASE(missing_eyes_and_ears_are_counted_as_dropped_on_the_tick)
+{
+    FirstSenses tick{1u};
+    WormLib::SensesSnapshot snapshot{};
+    WormLib::snapshotSenses(tick.senses, snapshot);
+    tick.senses.eyes = nullptr;
+    tick.senses.ears = nullptr;
+    WormLib::snapshotSenses(tick.senses, snapshot);
+    TEST_CHECK_EQUAL(snapshot.eye_count, 0u);
+    TEST_CHECK_EQUAL(snapshot.eyes_dropped, 2u);
+    TEST_CHECK_EQUAL(snapshot.ear_count, 0u);
+    TEST_CHECK_EQUAL(snapshot.ears_dropped, 2u);
 }
 
 TEST_CASE(every_pump_is_counted_even_when_the_panel_sees_only_the_newest_tick)

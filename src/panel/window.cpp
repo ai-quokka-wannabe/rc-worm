@@ -15,7 +15,9 @@
 
 #include "window.hpp"
 
+#include <QtCore/QStringList>
 #include <QtCore/QTimer>
+#include <QtGui/QCloseEvent>
 #include <QtGui/QColor>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QKeyEvent>
@@ -50,7 +52,7 @@ namespace PanelLib
         const QColor GREEN{74, 222, 128};
         const QColor MAGENTA{232, 121, 249};
 
-        //! Linear radiance to a display level: the same shape the Grid's own tone map has, no clamp before.
+        //! The panel compresses linear radiance with an exponential curve.
         float tone(const float linear) noexcept
         {
             if (!(linear > 0.0f)) {
@@ -72,6 +74,17 @@ namespace PanelLib
         float length3(const float (&v)[3]) noexcept
         {
             return std::sqrt((v[0] * v[0]) + (v[1] * v[1]) + (v[2] * v[2]));
+        }
+
+        //! The normal is in world axes. The worm has no heading to turn it into a direction on the head's plan.
+        QString contactText(const TglContact& contact)
+        {
+            return QStringLiteral("world N xyz %1  at %2  impulse %3 Ns  depth %4  slip %5")
+                .arg(vec3(contact.normal))
+                .arg(vec3(contact.position))
+                .arg(length3(contact.impulse), 0, 'f', 3)
+                .arg(contact.depth, 0, 'f', 3)
+                .arg(length3(contact.slip), 0, 'f', 2);
         }
 
         //! The slider's integer as a fraction of the body's bound, in [-1, 1] or [0, 1].
@@ -160,7 +173,7 @@ namespace PanelLib
         if ((m_station.samples_dropped > 0u) || (m_view.samples_dropped > 0u)) {
             painter.setPen(MAGENTA);
             painter.drawText(QPointF{map.left() + 4.0, map.bottom() - 4.0},
-                QStringLiteral("%1 sample(s) beyond the seam's capacity, not shown").arg(std::max(m_station.samples_dropped, m_view.samples_dropped)));
+                QStringLiteral("%1 sample(s) dropped").arg(std::max(m_station.samples_dropped, m_view.samples_dropped)));
         }
     }
 
@@ -222,9 +235,8 @@ namespace PanelLib
         painter.setPen(QPen{DIM, 1.0});
         painter.drawRect(grid);
 
-        // The arrivals: onset as a column, radial velocity as a colour - approaching cyan, receding
-        // orange. This tick's at full strength; the last ones for a second after, dimmed, because
-        // an arrival is one tick's event and a human reads slower than the Grid ticks.
+        // Cyan for approaching, orange for a steady or increasing distance. New arrivals
+        // replace the dimmed columns in this ear, which otherwise last up to 32 world ticks.
         const bool remembered{(m_last_arrival_count > 0u) && (m_tick >= m_last_arrival_tick) && (m_tick - m_last_arrival_tick < 32u)};
         const bool fresh{m_view.arrival_count > 0u};
         const TglArrival* const shown{fresh ? m_view.arrivals : m_last_arrivals};
@@ -246,7 +258,7 @@ namespace PanelLib
             painter.setPen(QPen{tint, 2.0});
             painter.drawLine(QPointF{x, grid.top() - 4.0}, QPointF{x, grid.bottom() + 4.0});
         }
-        if (m_last_arrival_tick > 0u) {
+        if (m_last_arrival_count > 0u) {
             painter.setPen(DIM);
             const TglArrival& a{m_last_arrivals[0]};
             painter.drawText(QPointF{grid.left() + 4.0, grid.bottom() - 4.0},
@@ -266,12 +278,17 @@ namespace PanelLib
                 .arg(m_station.bin_count)
                 .arg(m_station.bin_seconds * 1000.0f, 0, 'f', 1)
                 .arg(m_view.arrival_count));
-        if ((m_station.bands_dropped > 0u) || (m_station.bins_dropped > 0u)) {
+        const std::uint32_t bands_dropped{std::max(m_station.bands_dropped, m_view.bands_dropped)};
+        const std::uint32_t bins_dropped{std::max(m_station.bins_dropped, m_view.bins_dropped)};
+        if ((bands_dropped > 0u) || (bins_dropped > 0u) || (m_view.arrivals_dropped > 0u)) {
             // At the top of the grid: the bottom line is the last arrivals', and the two must
             // never be drawn over each other.
             painter.setPen(MAGENTA);
-            painter.drawText(QPointF{grid.left() + 4.0, grid.top() + 12.0},
-                QStringLiteral("%1 band(s), %2 bin(s) beyond the seam's capacity, not shown").arg(m_station.bands_dropped).arg(m_station.bins_dropped));
+            painter.drawText(QPointF{grid.left() + 4.0, grid.top() + 12.0}, QStringLiteral("%1 band(s), %2 bin(s) dropped").arg(bands_dropped).arg(bins_dropped));
+            if (m_view.arrivals_dropped > 0u) {
+                painter.drawText(QPointF{grid.left() + 4.0, grid.top() + 12.0 + painter.fontMetrics().height()},
+                    QStringLiteral("%1 arrival(s) dropped").arg(m_view.arrivals_dropped));
+            }
         }
     }
 
@@ -293,6 +310,16 @@ namespace PanelLib
     {
         m_senses = senses;
         m_have_senses = true;
+        // A narrow window elides the rows. Keep every reading available in the tooltip.
+        QStringList contacts;
+        for (std::uint32_t index{0u}; index < senses.contact_count; ++index) {
+            contacts.append(contactText(senses.contacts[index]));
+        }
+        // A tooltip already on screen can outlive the snapshot that opened it.
+        if (!contacts.isEmpty()) {
+            contacts.prepend(QStringLiteral("Contacts at tick %1").arg(senses.tick));
+        }
+        setToolTip(contacts.join(QLatin1Char{'\n'}));
         update();
     }
 
@@ -313,7 +340,9 @@ namespace PanelLib
         // as the body's own servos report - the encoder's reading, what each joint did rather
         // than what the gait asked, the one place the panel shows the body it feels. An
         // icosahedron's visible outline is its neon, so the silhouettes wear the worm's green.
-        const QRectF strip{8.0, height() - 92.0, width() - 16.0, 84.0};
+        // Leave the worm's fourth contact row above the chain even at the minimum height.
+        const double strip_height{std::min(84.0, height() - 192.0)};
+        const QRectF strip{8.0, height() - strip_height - 8.0, width() - 16.0, strip_height};
         const double spacing{m_segment_spacing};
         const double radius_m{m_segment_radius};
         const double stub{std::max(0.0, (spacing - (2.0 * radius_m)) / 2.0)};
@@ -403,6 +432,8 @@ namespace PanelLib
         // The body from above sits top right; a text row that shares its height stops at its
         // edge rather than writing straight through it (the owner's report, 2026-08-28).
         const QRectF plan{width() - 128.0, 26.0, 120.0, 120.0};
+        painter.setPen(DIM);
+        painter.drawText(QRectF{plan.left(), 2.0, plan.width(), 22.0}, Qt::AlignCenter, QStringLiteral("body X, Z"));
         const auto write{[this, &painter, &plan, line](const double at_y, const QString& text) {
             const bool beside_plan{at_y > (plan.top() - 4.0) && (at_y - line) < plan.bottom()};
             const int room{static_cast<int>((beside_plan ? plan.left() : width()) - 8.0 - 8.0)};
@@ -441,32 +472,43 @@ namespace PanelLib
         write(y, QStringLiteral("irradiance %1").arg(s.irradiance, 0, 'f', 3));
         y += line;
         painter.setPen(INK);
-        write(y, QStringLiteral("%1 contact(s)").arg(s.contact_count));
+        const QString contacts{QStringLiteral("%1 contact(s)").arg(s.contact_count)};
+        write(y, contacts);
         if (s.contacts_dropped > 0u) {
+            const int left{16 + painter.fontMetrics().horizontalAdvance(contacts)};
+            const int room{static_cast<int>(plan.left()) - left - 8};
+            QString warning{QStringLiteral("%1 contact(s) dropped").arg(s.contacts_dropped)};
+            if (painter.fontMetrics().horizontalAdvance(warning) > room) {
+                warning = QStringLiteral("%1 dropped").arg(s.contacts_dropped);
+            }
             painter.setPen(MAGENTA);
-            painter.drawText(QPointF{110.0, y}, QStringLiteral("+ %1 beyond the seam's capacity").arg(s.contacts_dropped));
+            painter.drawText(QPointF{static_cast<double>(left), y}, painter.fontMetrics().elidedText(warning, Qt::ElideRight, room));
         }
         y += line;
         painter.setPen(QPen{DIM, 1.0});
         painter.drawRect(plan);
-        painter.drawEllipse(plan.center(), 30.0, 30.0);
-        const double scale{30.0 / 0.3};
+        // Every contact is relative to the head, even one on the last segment. Keep a
+        // common scale for both axes and six pixels clear for the markers at the edge.
+        constexpr double MARGIN{6.0};
+        constexpr double PIXELS_PER_METRE{100.0};
+        const double radius{(plan.width() / 2.0) - MARGIN};
+        double reach{std::max(static_cast<double>(m_segment_radius), radius / PIXELS_PER_METRE)};
+        for (std::uint32_t index{0u}; index < s.contact_count; ++index) {
+            const TglContact& contact{s.contacts[index]};
+            reach = std::max({reach, std::abs(static_cast<double>(contact.position[0])), std::abs(static_cast<double>(contact.position[2]))});
+        }
+        const double scale{radius / reach};
+        const double head{m_segment_radius * scale};
+        painter.drawEllipse(plan.center(), head, head);
         for (std::uint32_t index{0u}; index < s.contact_count; ++index) {
             const TglContact& c{s.contacts[index]};
             const QPointF at{plan.center().x() + (c.position[0] * scale), plan.center().y() + (c.position[2] * scale)};
             painter.setPen(QPen{GREEN, 1.5});
             painter.setBrush(GREEN);
             painter.drawEllipse(at, 3.0, 3.0);
-            painter.drawLine(at, QPointF{at.x() + (c.normal[0] * 14.0), at.y() + (c.normal[2] * 14.0)});
             painter.setPen(DIM);
-            const QString row{QStringLiteral("at %1  impulse %2 Ns  normal %3  depth %4  slip %5")
-                    .arg(vec3(c.position))
-                    .arg(length3(c.impulse), 0, 'f', 3)
-                    .arg(vec3(c.normal))
-                    .arg(c.depth, 0, 'f', 3)
-                    .arg(length3(c.slip), 0, 'f', 2)};
             if (y < rows_end) {
-                write(y, row);
+                write(y, contactText(c));
                 y += line;
             }
         }
@@ -723,9 +765,7 @@ namespace PanelLib
                     .arg(m_body.max_contact_count)
                     .arg(m_body.nominal_dt_seconds * 1000.0f, 0, 'f', 2);
         if ((m_body.eyes_dropped > 0u) || (m_body.ears_dropped > 0u)) {
-            text += QStringLiteral("   <span style=\"color:#e879f9\">%1 eye(s) and %2 ear(s) beyond the seam's capacity are not shown</span>")
-                        .arg(m_body.eyes_dropped)
-                        .arg(m_body.ears_dropped);
+            text += QStringLiteral("   <span style=\"color:#e879f9\">%1 eye(s) and %2 ear(s) dropped at rez</span>").arg(m_body.eyes_dropped).arg(m_body.ears_dropped);
         }
         m_header->setText(text);
     }
@@ -734,14 +774,25 @@ namespace PanelLib
     {
         if (m_mailbox.takeSenses(m_senses, m_seen)) {
             m_silent_polls = 0u;
+            // A short list omits declared views. If the array was absent the seam has already
+            // counted its entries, so take the larger loss rather than counting them twice.
+            const auto drops = [](std::uint32_t declared, std::uint32_t copied, std::uint32_t lost) {
+                return std::max(lost, declared - std::min(declared, copied));
+            };
+            m_senses.eyes_dropped = drops(m_body.eye_count + m_body.eyes_dropped, m_senses.eye_count, m_senses.eyes_dropped);
+            m_senses.ears_dropped = drops(m_body.ear_count + m_body.ears_dropped, m_senses.ear_count, m_senses.ears_dropped);
             for (qsizetype index{0}; index < m_eyes.size(); ++index) {
                 if (static_cast<std::uint32_t>(index) < m_senses.eye_count) {
                     m_eyes[index]->showView(m_senses.eyes[index]);
+                } else {
+                    m_eyes[index]->showView(WormLib::EyeSnapshot{});
                 }
             }
             for (qsizetype index{0}; index < m_ears.size(); ++index) {
                 if (static_cast<std::uint32_t>(index) < m_senses.ear_count) {
                     m_ears[index]->showView(m_senses.ears[index], m_senses.tick);
+                } else {
+                    m_ears[index]->showView(WormLib::EarSnapshot{}, m_senses.tick);
                 }
             }
             m_feel->showSenses(m_senses);
@@ -760,6 +811,11 @@ namespace PanelLib
                 .arg(intent.turn_rate, 0, 'f', 2)
                 .arg(intent.vocalisation, 0, 'f', 2));
         QString status{QStringLiteral("senses: tick %1, generation %2   intents offered: %3").arg(m_senses.tick).arg(m_seen).arg(m_offered)};
+        if ((m_senses.eyes_dropped > 0u) || (m_senses.ears_dropped > 0u)) {
+            status += QStringLiteral("   <span style=\"color:#e879f9\">%1 eye(s) and %2 ear(s) dropped this tick</span>")
+                          .arg(m_senses.eyes_dropped)
+                          .arg(m_senses.ears_dropped);
+        }
         if (m_seen == 0u) {
             status += QStringLiteral("   waiting for the first tick");
         } else if (m_silent_polls > 40u) {
@@ -772,10 +828,34 @@ namespace PanelLib
     {
         m_forward->setValue(0);
         m_turn->setValue(0);
+        releaseKeys();
+    }
+
+    void PanelWindow::releaseKeys()
+    {
         m_forward_held = false;
         m_reverse_held = false;
         m_left_held = false;
         m_right_held = false;
+    }
+
+    bool PanelWindow::event(QEvent* const event)
+    {
+        // A key released in another window never comes back here. The sliders still hold a course.
+        if (event->type() == QEvent::WindowDeactivate) {
+            releaseKeys();
+        }
+        return QWidget::event(event);
+    }
+
+    void PanelWindow::closeEvent(QCloseEvent* const event)
+    {
+        // Closing hides the panel until derez. Its timer would otherwise steer the worm unseen.
+        stopPolling();
+        brake();
+        m_call_pending = false;
+        m_mailbox.offerIntent(WormLib::Intent{});
+        QWidget::closeEvent(event);
     }
 
     void PanelWindow::keyPressEvent(QKeyEvent* const event)

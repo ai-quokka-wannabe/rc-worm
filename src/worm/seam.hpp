@@ -29,7 +29,7 @@
     takes the newest intent; the panel takes the newest snapshot and offers intents. Neither side
     ever blocks on the other, and no pointer crosses.
 
-    Fixed capacities, because a snapshot is copied every tick and must not allocate: a body richer
+    Fixed capacities, because a snapshot is copied on every call and must not allocate: a body richer
     than these is not silently trimmed - every dropped sample, band, bin or contact is COUNTED in
     the snapshot, and the panel says so by name. Vanilla C++20; docs/PANEL.md carries the rules.
 */
@@ -45,11 +45,10 @@ namespace WormLib
     inline constexpr std::uint32_t SEAM_CONTACTS_MAX{32u};
 
     /*!
-        The panel's silence rule, in ticks: a tick that finds no new intent repeats the last one for
-        this many ticks, then brakes. Four ticks is an eighth of a second at the Grid's 32 Hz - long
-        enough to ride out the panel's poll landing between two ticks, short enough that a panel
-        that stalled or died brakes the worm before it has gone anywhere. The wire's own rule is the
-        same shape (LNK_ACTIONS_REPEAT_TICKS); this one is the panel's.
+        When the panel falls silent, repeat the last motion for this many calls to program_tick,
+        then brake. Four calls take an eighth of a second with uninterrupted delivery at 32 Hz.
+        World ticks the host skips spend none of the budget. The wire has its own repeat rule
+        (LNK_ACTIONS_REPEAT_TICKS).
     */
     inline constexpr std::uint32_t PANEL_REPEAT_TICKS{4u};
 
@@ -123,6 +122,7 @@ namespace WormLib
         std::uint32_t band_count;
         std::uint32_t bin_count;
         std::uint32_t arrival_count;
+        std::uint32_t arrivals_dropped;
         std::uint32_t bands_dropped;
         std::uint32_t bins_dropped;
     };
@@ -154,10 +154,8 @@ namespace WormLib
         //! What the body swallowed this tick, in the world's food unit: zero on most ticks, one
         //! bite on a pump - the gut's own report, copied.
         float intake;
-        //! Every bite since rez, and how many pumps brought them, and the tick of the last: kept
-        //! by the seam across ticks, because a pump lives one tick and the panel, polling the
-        //! newest snapshot only, would otherwise miss most of them. A count of what the gut
-        //! reported, nothing inferred.
+        //! Bites reported since rez, how many pumps brought them and the tick of the last.
+        //! The total survives a missed panel poll. A tick the host skips contributes nothing.
         double intake_total;
         std::uint64_t pumps;
         std::uint64_t last_pump_tick;
@@ -186,11 +184,9 @@ namespace WormLib
 
     /*!
         One mailbox per creature, one slot each way. Senses: latest wins, the panel takes only what
-        is newer than it has seen. Intent: forward and turn are latest-wins too, but a call is
-        LATCHED - the loudest vocalisation offered since the tick last took is what the tick gets,
-        so a call from the panel (which polls slower than the Grid ticks) can never be overwritten
-        by the panel's own next poll before a tick has heard it. A call is one burst per tick, so
-        it is delivered exactly once.
+        is newer than it has seen. Forward and turn are latest-wins too. The panel can poll twice
+        between callbacks, so the mailbox keeps the loudest pending call until the next take.
+        That take clears the latch. A watcher can take an intent without sending it to the world.
     */
     class Mailbox {
     public:
