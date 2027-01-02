@@ -238,6 +238,19 @@ Since then the gut and the nose (ABI 11, chemoreception) crossed the seam too, i
 smell view. Still open: a gait that listens - it is open-loop, and what the body feels is on the
 panel before it is in the controller (`docs/BODY.md` § Not yet).
 
+Waiting for the flagship's design of every joint as a servo
+([TODO.md § Etape 13](https://github.com/ai-quokka-wannabe/tron-grid-lite/blob/main/TODO.md), question 8):
+
+- [ ] declare each joint with the two segments it connects, both its bends and the bounds of each, and say where each
+  figure comes from
+- [ ] carry the angle, rate and load of both bends across the seam, and show them on the panel; today it has the angle
+  and load of the sideways bend
+- [ ] send up-and-down targets from the gait, and record two lives with the same start, step and sideways wave, one with
+  the up-and-down servos and one without their torque: the head clears the step by the worm's own strength only if it
+  does so in the first life alone
+- [ ] scale the panel's sliders and keys without the speed and turn limits, which retire with those actions; they still
+  set the strength of the wave and its bend, as the gait takes them today
+
 ## Later, with triggers
 
 - **The thinking worm** is another repository (`brain-elegans`), wearing this body - trigger:
