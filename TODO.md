@@ -244,8 +244,11 @@ Waiting for the flagship's design of every joint as a servo
 - [ ] declare each joint with both its bends and the bounds of each, and say where each figure comes from
 - [ ] carry the angle, rate and load of both bends across the seam, and show them on the panel; today it has the angle
   and load of the sideways bend
-- [ ] send up-and-down targets from the gait, and show in a recorded life with a stated step and start that the head
-  clears the step by the worm's own strength
+- [ ] send up-and-down targets from the gait, and record two lives with the same start, step and sideways wave, one with
+  the up-and-down servos and one without their torque: the head clears the step by the worm's own strength only if it
+  does so in the first life alone
+- [ ] turn the panel's forward and turn into the wave's strength and its bend inside the worm, once the actions carry
+  neither
 
 ## Later, with triggers
 
