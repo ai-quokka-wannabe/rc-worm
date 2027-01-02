@@ -241,9 +241,11 @@ panel before it is in the controller (`docs/BODY.md` § Not yet).
 Waiting for the flagship's design of every joint as a servo
 ([TODO.md § Etape 13](https://github.com/ai-quokka-wannabe/tron-grid-lite/blob/main/TODO.md), question 8):
 
-- [ ] declare the up-and-down bend of each joint, with its bounds and where each figure comes from
-- [ ] show each joint's up-and-down angle, its rate and its load on the panel, beside the sideways ones
-- [ ] use it in the gait, so that the worm can lift its head over a step by its own strength
+- [ ] declare each joint with both its bends and the bounds of each, and say where each figure comes from
+- [ ] carry the angle, rate and load of both bends across the seam, and show them on the panel; today it has the angle
+  and load of the sideways bend
+- [ ] send up-and-down targets from the gait, and show in a recorded life with a stated step and start that the head
+  clears the step by the worm's own strength
 
 ## Later, with triggers
 
