@@ -235,6 +235,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The vendored header matches the Grid again.** The comments now describe the chain's
+  joints and the angular velocity the world reports, and omit the retired speed reading.
+  The declarations and fingerprint stay at Program ABI 12.
+
+- **A first build on either system.** The guides now pass the Linux kit's full path to CMake,
+  show how to install the library beside the Grid and explain how to switch the panel back on
+  after a build without Qt. The panel picture is dated by its old speed reading. The first
+  life now distinguishes the floor scrape from the hum that carries on when the worm stops.
+
 - **The Long Arc has six copies.** The organisation's open research lab,
   [iso-lab](https://github.com/ai-quokka-wannabe/iso-lab), carries the block in its own
   `docs/VISION.md`, so the guard comment above the block in `docs/VISION.md` now says "Change all six
@@ -250,11 +259,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the guides. Under 23 the formatter reformats nothing in the tree - twenty-seven files
   unchanged - so the gate moves and the code does not.
 - `docs/PANEL.md` and `docs/FIRST_LIFE.md` say what a dragging worm now hears: its own spikes on
-  the floor, in the ears' earliest bins with fading tails and an arrival count that stays at
-  zero (master-control #34 sounds the scrapes, tron-grid-lite #119 delivers them to creature
+  the floor, in the ears' earliest bins with fading tails. The scrape itself adds no
+  arrivals (master-control #34 sounds the scrapes, tron-grid-lite #119 delivers them to creature
   ears). What to look for, and what would be a finding, is written down for the first life.
 
 ### Fixed
+
+- **Keep the tail on the contact plan.** A fixed scale could put a contact on the last
+  segment outside the panel. The plan now fits the whole set around the head. The worm
+  knows no world heading, so the panel lists normals in world axes separately from the
+  body plan and leaves room for the fourth contact above the chain.
+
+- **A first life ends with Clu's verdict.** The launcher used to announce a normal stop
+  even after Master Control failed, and a failed replay could still look like success.
+  It now checks both exits, skips replay after a failed world and names the directory to keep.
+  When PowerShell captures Clu's diagnostics, the script still checks the exit code and
+  reports a failure to start Clu separately.
+  The first deployment also creates the Grid's `programs/` directory if it is missing.
+
+- **A missing view goes dark on its own tick.** When fewer eyes or ears came in, the panel
+  went on showing the previous samples or histogram beside a new tick number. It now clears
+  those views and ages any remembered arrival. The seam counts absent arrays and samples
+  with no channels as dropped, so an empty copy cannot pass for a reading.
+
+- **A closed panel stops steering.** Closing the window left its timer running until derez, so
+  a worm could keep moving on a word the User could no longer change. The panel now offers a
+  brake and stops polling. Changing windows releases the keys and leaves the sliders in charge.
 
 - **The worm no longer reads a speed over the ground (Program ABI 12).** The vendored header follows
   tron-grid-lite#190: the Grid filled `body_forward_speed`, `body_vertical_speed` and `body_turn_rate` from the

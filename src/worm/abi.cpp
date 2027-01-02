@@ -74,8 +74,7 @@ namespace
             return nullptr;
         }
         try {
-            // The body: the icosahedron, lent to the Grid from the worm's own storage for the
-            // length of this call, exactly as the ABI states. The Grid copies before returning.
+            // The body's storage survives this return. The Grid reads the model afterwards.
             if (model != nullptr) {
                 WormLib::Body::theWorm().lend(*model);
             }
